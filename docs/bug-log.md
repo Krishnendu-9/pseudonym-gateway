@@ -3272,3 +3272,161 @@ and a run through the real gateway asserting that every recorded timing is
 whole and that no `meta.json` holds a digit run of 13 or more. Mutations
 E37 (no rounding) and E38 (one field unrounded) in
 `scripts/mutations/end-to-end.ts`, caught by 2 tests and 1 test.
+
+## 77. A public IPv4 address typed into a test row (2026-11-30, ADR-052; fixed before commit)
+
+**Symptom:** while writing the tests for the client token's start-up
+warning, `repo-hygiene` failed, "contains no IP address outside the ranges
+nobody can be found at", pointing at `test/unit/config/env.test.ts:293`.
+
+**Root cause:** the new test of `isLoopbackListenHost` listed the first
+address after 127.0.0.0/8 as a row, to show the loopback range ends where
+it should. That address is public, and I typed it. Same mistake as bugs 26
+and 33: a test value typed into a file instead of built.
+
+**Fix:** the row uses `AFTER_LOOPBACK`, built at run time from its four
+parts, as `ip.test.ts` does for its public boundary addresses. The test
+still checks the same address.
+
+**Guarded by:** `repo-hygiene.test.ts`, which is what caught it.
+
+## 78. A drain on shutdown waited for the keep-alive timeout, not for the request (2026-11-30, ADR-053; fixed before commit)
+
+**Symptom:** the first run of the shutdown tests against a real listening
+server: the request in flight when the signal arrived was answered in
+full, but the process never reached its exit. Both tests failed, "expected
+[] to deeply equal [ 0 ]", and their `afterEach` timed out after 30 s
+waiting for the server to close.
+
+**Root cause:** Fastify's `close()` stops listening and closes the
+connections that are idle at that moment, then waits for every connection
+to end. The test's client, Node's `fetch`, keeps its connection alive,
+as most HTTP clients do. The connection carrying the request in flight was not
+idle when `close()` began, and became idle once the answer was sent.
+Nothing closed it then: Fastify adds `Connection: close` only to requests
+that arrive while it is closing, and the idle sweep had already run. So
+`close()` would have waited for the keep-alive timeout, 72 s in Fastify,
+far past the 8 s deadline: with any client that keeps its connection
+open, every drain would have ended in the deadline's exit with 1.
+
+**Fix:** while draining, `shutdownHandler` closes idle connections every
+100 ms (`IDLE_SWEEP_MS`; Node's `closeIdleConnections`, which closes only
+sockets with no request on them), and stops when the drain ends.
+
+**Guarded by:** `test/unit/shutdown.test.ts`, the two tests "on a real
+server" (they hung before the fix), and "closes idle connections every
+100 ms while draining". Mutations SD5 and SD6 in
+`scripts/mutations/shutdown.ts`.
+
+## 79. Large requests at once turn into 502s: the event loop stalls past the provider's keep-alive timeout (2026-12-01, found by the first runs of `scripts/bench.ts`; open)
+
+**Symptom:** the benchmark's check runs (`--quick`, not a measurement),
+three runs on 2026-12-01: with 16 clients each sending a 240 KiB message,
+9 of the 20 requests got a 502 `provider_unavailable`, every run. The
+gateway's own log gave the failure kind `unavailable` for all nine. The
+same requests sent straight to the stub provider never failed, and
+neither did any smaller size or a single client.
+
+**Root cause:** redaction and restoration run on the gateway's one
+JavaScript thread, synchronously. A 240 KiB message held that thread for
+about half a second in those runs, so 16 of them queued behind one
+another and the event loop was held up for 5.5 to 6.6 s at a time. The
+gateway calls the provider with Node's `fetch`, which keeps idle
+connections open to reuse them. The stub, a Node HTTP server, closes a
+connection idle for 5 s (Node's default `keepAliveTimeout`). While the
+event loop was blocked the gateway could not see those closes, and it
+then sent requests on connections the stub had already closed. A POST is
+not retried, so each became `unavailable`. Shown by changing only the
+stub's timeout: with 65 s (`--stub-keepalive-ms 65000`) the same run had
+no failures. Any provider, or proxy in front of one, whose idle timeout is
+shorter than the stall gives the same failure; the stall itself is the
+defect, and it also delays every other request in flight, streams
+included. The stall was known: ADR-015 measured about 1.1 s for one
+256 KiB digit-heavy body, and ADR-052 cites it. What was not known is
+that it fails requests, and how long it grows when large requests
+arrive together.
+
+**Fix:** not yet. Proposed in [ADR-056](decisions.md#adr-056): measure
+first (the benchmark's plan, committed before it runs), then move
+detection off the event loop (part 2b of the review's plan) if the
+pre-registered threshold is crossed, which these check runs suggest it
+will be. Not a fix: retrying the POST (the provider may already have it)
+or shortening the client's keep-alive (its timers cannot fire while the
+loop is blocked either).
+
+**Guarded by:** nothing yet. `scripts/bench.ts` reproduces it (16
+clients, 240 KiB, the stub's default keep-alive) and counts failures by
+status and by the gateway's logged kind.
+
+## 80. Allowing emails sent an Aadhaar number written inside an address (2026-12-01, ADR-057; fixed before commit)
+
+**Symptom:** a check run of `detect()` with EMAIL allowed, before any
+test was written: in `a.<a Verhoeff-valid Aadhaar>@example.com`, nothing
+was detected, so the twelve digits would have been sent. ADR-057 as first
+written claimed the opposite: that any other type's detection inside an
+allowed value still wins.
+
+**Root cause:** two assumptions, both wrong. The Aadhaar detector does
+not produce a candidate inside an email address (its digits are glued to
+the `.` and the `@`), so there was no "other detection" to win. Without
+the policy the safety net does not need to reach in either, since the
+whole address is redacted. And the first version kept every allowed value
+from the safety net, as ADR-026 does for netmasks, because an allowed
+IPv4 address like `192.168.100.200` has twelve digits and would otherwise
+be redacted as NUMBER.
+
+**Fix:** only an allowed value written in digits and separators alone (a
+phone number, a card, an IPv4 address) is kept from the safety net. One
+with a letter in it (an email address, a UPI ID) is not, so a long number
+inside it is redacted as NUMBER and the rest is sent. ADR-057 was
+corrected before it was committed.
+
+**Guarded by:** `test/unit/detection/detect-policy.test.ts`, "a long
+number inside an allowed email or UPI ID is still the safety net's" and
+"an allowed value of digits alone is kept from the safety net". Mutation
+PO7 in `scripts/mutations/policy.ts`.
+
+## 81. A UPI ID at a known handle typed into a comment and an ADR (2026-12-01, ADR-057; fixed before commit)
+
+**Symptom:** the first full run after part 4, `repo-hygiene`, "contains
+no UPI ID at a known handle", pointing at `src/detection/detect.ts:128`
+and `docs/decisions.md:16167`.
+
+**Root cause:** explaining why an allowed email must not drop a UPI ID, I
+wrote the example as a bare ID at a known handle, in a code comment and
+in ADR-057. The tests themselves put such IDs together at run time; the
+prose did not follow the repository's convention of writing them with a
+placeholder name in angle brackets. The same mistake as bugs 26, 33 and
+77: a value typed into a file instead of built.
+
+**Fix:** both now read `<name>@okaxis`, as every other comment and page
+does.
+
+**Guarded by:** `repo-hygiene.test.ts`, which is what caught it.
+
+## 82. The test of ADR-057's exact-span rule could not fail (2026-12-01, ADR-057; fixed before commit)
+
+**Symptom:** the first run of `scripts/mutations/policy.ts`: PO9, which
+lets an allowed value drop any detection with exactly its span (as
+ADR-026's netmasks do), failed none of the 222 tests. The other 15
+mutations were caught.
+
+**Root cause:** the rule was right but its reason, and so its test, was
+wrong. ADR-057, a comment in `detect.ts`, the user manual and the test
+all said an ID at a UPI handle is "both an email and a UPI ID". It is
+not: the email pattern needs a top-level domain, which a UPI ID never
+has (`email.ts` says so), so allowing emails never had an email
+candidate there to drop anything. A check run then found a pair that does
+share a span: an IPv4 address whose digits are also a valid Indian mobile
+number (four groups of 2, 2, 3 and 3 digits starting with 9), detected
+as both, from the same first to the same last character.
+
+**Fix:** the test now uses that address, built at run time since it is
+public: without the policy it is an IP address; with `IP:allow` it is
+still redacted, as a phone number. The UPI test stays, renamed for what
+it shows. ADR-057, the comment and the user manual give the address as
+the reason.
+
+**Guarded by:** `test/unit/detection/detect-policy.test.ts`, "an allowed
+IP address never drops a phone reading with exactly its span", and
+mutation PO9, which it now has to catch.

@@ -180,6 +180,15 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-048](#adr-048) | The results page: where it lives, what it shows, how it stays true                                   | 2026-10-10 | accepted 2026-10-15 (D)                                               | ruling in place 2026-10-15 (option D: no page built)                                                                                                                                                    |
 | [ADR-049](#adr-049) | What "done" means for Phase 8, set before Phase 8 is checked                                         | 2026-10-16 | accepted 2026-10-16 (D2); Phase 8 done 2026-10-16 (the user's ruling) | the check, its rulings, two corrections and the final re-check, 2026-10-16                                                                                                                              |
 | [ADR-050](#adr-050) | A dependency audit gate in CI, and a weekly audit on its own                                         | 2026-11-04 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-051](#adr-051) | The provider adapter never follows a redirect                                                        | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-052](#adr-052) | An optional client token for the chat endpoint                                                       | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-053](#adr-053) | Shutting down without cutting requests in flight                                                     | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-054](#adr-054) | Moving off Node 22 before its end of life                                                            | 2026-11-30 | proposed                                                              | —                                                                                                                                                                                                       |
+| [ADR-055](#adr-055) | The README keeps the overview; the measured results move to docs                                     | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-056](#adr-056) | Measuring what the gateway itself costs a request                                                    | 2026-12-01 | proposed (plan; to be committed before the run)                       | in place 2026-12-18 (what the check runs already show)                                                                                                                                                  |
+| [ADR-057](#adr-057) | A per-type policy: redact, block or allow, and allowed values                                        | 2026-12-01 | accepted (the user's decision)                                        | amendment 2026-12-18 (a start-up warning for allowed values that never match)                                                                                                                           |
+| [ADR-058](#adr-058) | Opt-in metrics with counts and timings only                                                          | 2026-12-01 | accepted (the user's decision)                                        | amendment 2026-12-18 (how started streams end)                                                                                                                                                          |
+| [ADR-059](#adr-059) | A local playground against a stub provider                                                           | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 
 ¹ No status of its own. The preamble above says each entry records an
 accepted decision, and nothing in the entry says otherwise; where part of
@@ -243,6 +252,13 @@ they now get a 415), and the error and not-found handlers are ours (never
 V8's JSON parse message (which quotes the input) with a generic one and
 keeps no `cause`; the canary test pins that, since a future version could
 change it.
+
+**Note (2026-11-30):** Fastify is now `5.12.6`, still pinned exactly,
+bumped by Dependabot pull request #3 (merged 2026-11-04; ADR-050's context
+lists the advisory). No code changed with it. The canary test above passes
+on 5.12.6 (full local run, 2026-11-30), so the JSON-parse check still
+holds. This ADR pins only Fastify; Zod's and the other dependencies' exact
+versions are in `package.json`, with no ADR of their own.
 
 ---
 
@@ -4269,7 +4285,11 @@ Node 22.23.3, Ollama with `qwen3:4b-instruct-2507-q4_K_M`.
   each (A 109.0 MB from `Xenova/bert-base-NER@8e892123e8b7`; B 178.5 MB from
   `Xenova/bert-base-multilingual-cased-ner-hrl@263e82c06569`; D 349.1 MB
   from `onnx-community/gliner_multi_pii-v1@2e0397a7e8a2`), with a
-  `SHA256SUMS` beside them.
+  `SHA256SUMS` beside them. _(Note, 2026-11-30: that folder is on the
+  author's machine. Its run outputs, `runs\…` wherever this record cites
+  them, are not in the repository; the figures taken from them are as this
+  record states them, and the span hashes it quotes are what a re-run is
+  compared against.)_
 - **Policies for 6b:** public figures are names and are redacted (the cost
   is documented; an allowlist is possible future work); confidence is
   tiered (option c, below); "Priya" and "Priya Sharma" are separate values
@@ -15624,3 +15644,785 @@ weekly. That is cheap there and is what this repository cannot afford.
   required for merging. That is a repository setting, not in the tree.
 - **Not covered:** advisories outside npm's database, and the base image's
   operating-system packages (ADR-046). Nothing in CI scans the image.
+
+---
+
+<a id="adr-051"></a>
+
+## ADR-051: The provider adapter never follows a redirect (2026-11-30; the user's decision)
+
+**Status.** Accepted. Raised in a review on 2026-11-30; the user chose
+"refuse redirects" over leaving them followed.
+
+**Context.**
+
+- The adapter calls the provider with Node's built-in `fetch`
+  (`openai-compatible.ts`), whose default is `redirect: 'follow'`. A
+  provider that answers 301, 302, 303, 307 or 308 with a `Location` gets
+  the request sent on to that address: for 307 and 308 with the same
+  method and body, for the others as a GET.
+- What would travel is the outgoing request: placeholders, never the
+  values the gateway detected. The provider's key is sent only to the
+  first address on a cross-origin redirect: the Fetch standard removes the
+  `Authorization` header when a redirect changes origin. A same-origin
+  redirect keeps it. Both checked on 2026-11-30 with a scratch probe (two
+  loopback servers on different ports, and a path on the same server), on
+  Node 22.23.3 and 26.13.0, with the same result.
+- Shown on 2026-11-30, before any change: a mock provider answering each of
+  the five statuses with a `Location` pointing at a second mock. The
+  second received the request every time, and both calls (`complete` and
+  `stream`) returned that second mock's answer as the provider's.
+- Nothing the gateway talks to redirects on purpose. The base URL is
+  configuration, set by the operator, for one of two providers.
+
+**Options.**
+
+1. **Follow redirects** (today). A moved endpoint keeps working without a
+   configuration change. The request goes to an address nobody configured,
+   and the operator cannot see that it did.
+2. **Refuse them:** `redirect: 'error'`. A redirect becomes a failure.
+3. **Follow only same-origin ones.** Needs `redirect: 'manual'` and the
+   adapter's own redirect loop: more code for a case nothing needs.
+
+**Decision: option 2.** `redirect: 'error'` on the one `fetch` call, for
+both `complete` and `stream`. `fetch` then rejects, the adapter names it
+`unavailable` like every other failure to reach the provider, and the
+client gets the existing 502 `provider_unavailable`. No new error code,
+and nothing about the redirect (its status, its `Location`) is kept or
+logged: a `Location` is the provider's text.
+
+**Consequences.**
+
+- **A provider that moves its endpoint breaks the gateway until the base
+  URL is changed.** The log line says only `failure: unavailable`, so the
+  user manual names a redirect as one cause.
+- **The configured address is the only address requests go to.** That is
+  what an operator who sets `PSEUDONYM_PROVIDER_BASE_URL` would expect,
+  and what ADR-041's credential rules (section 16, amendment item 3)
+  assume when they judge that URL.
+- **Tests:** `ollama.test.ts`, "a redirect is never followed": each of the
+  five statuses, both calls, failure `unavailable`, and the redirect's
+  target receives nothing. All five failed before the change.
+
+---
+
+<a id="adr-052"></a>
+
+## ADR-052: An optional client token for the chat endpoint (2026-11-30; the user's decision)
+
+**Status.** Accepted. Raised in a review on 2026-11-30. The user chose an
+optional shared token over a threat-model entry alone, and over a token
+plus a limit on requests in flight.
+
+**Context.**
+
+- **The gateway authenticates no one.** Every request that reaches the
+  port is served with the provider's key: for Gemini, the operator's
+  quota and billing. With names on, any client can also fill the name
+  queue (eight waiting behind one running, each allowed up to 202 s;
+  ADR-037). And redacting a 256 KiB digit-heavy body holds the event loop
+  for about 1.1 s (ADR-015).
+- What a client cannot do is read another request's values: the mapping
+  lives for one request only (ADR-012).
+- Today the only control is where the port is published: loopback by
+  default, the network in front in a container (ADR-046). The README says
+  "the network is the boundary", but the threat model nowhere says in so
+  many words that there is no client authentication.
+- **OpenAI's SDKs already send a bearer token.** Every client sets
+  `apiKey`, and the SDK sends it as `Authorization: Bearer <apiKey>`.
+  Clients of the gateway set it to anything today, and the gateway ignores
+  the header.
+
+**Options.**
+
+1. **A threat-model entry only.** No code; the operator puts
+   authentication in front.
+2. **An optional shared token**, off by default.
+3. **Option 2 plus a cap on requests in flight.** The cap's value would
+   have to be measured, and it does not separate clients either.
+
+**Decision: option 2, with a threat-model entry either way.**
+
+- **`PSEUDONYM_GATEWAY_TOKEN`**, unset by default. Unset, nothing changes:
+  any `Authorization` header is ignored, as before.
+- **Set, every `POST /v1/chat/completions` must carry
+  `Authorization: Bearer <token>`** (the scheme in any case, as RFC 7235
+  allows), or it gets a **401** in OpenAI's shape: code `invalid_api_key`,
+  type `invalid_request_error`, message "missing or invalid gateway
+  token", and `WWW-Authenticate: Bearer`. OpenAI uses the same code and
+  type for a wrong key, so the SDKs raise their authentication error and
+  do not retry.
+- **Checked in an `onRequest` hook on the chat route**, before Fastify
+  reads the body. A request without the token gets the 401 whatever its
+  body or content type: it is never parsed, and it learns nothing about
+  the limits that apply after the check.
+- **Compared in constant time on fixed-length digests:** SHA-256 of what
+  was sent and of the token, compared with `crypto.timingSafeEqual`.
+  `timingSafeEqual` needs inputs of equal length, and hashing first means
+  neither the token's content nor its length shows in the time taken.
+- **The token must be at least 32 characters**, all from RFC 6750's
+  `b64token` set (letters, digits and `-._~+/`, then any `=`), or the
+  gateway refuses to start, naming the variable and never its value. 32
+  is the length of `openssl rand -hex 16`, 128 bits. A shorter or
+  free-form token is too easy to guess, or will not survive a header.
+- **`GET /health` stays open:** Docker's health check (ADR-046) sends no
+  token, and the health answer says nothing about any request.
+- **Nothing of the header is logged or forwarded.** The log serializers
+  already keep no headers (ADR-014's logging rules). The adapter builds
+  the provider's headers itself and never copies a client's, so the
+  provider never sees the gateway token.
+- **A start-up warning**, `client warning: …`, when the token is unset
+  and `HOST` is not a loopback address (`localhost`, `127.0.0.0/8`,
+  `::1`): anyone who can reach the port can use the provider. The image
+  sets `HOST=0.0.0.0`, so every container started without a token prints
+  it, which is the point: in a container, only the network in front
+  stands between the port and the key.
+
+**Consequences.**
+
+- **A shared token, not identities.** Every client holds the same secret;
+  revoking one client means changing it for all. Per-client keys, scopes
+  and rate limits belong to a proxy in front, if they are needed.
+- **The token travels in clear over plain HTTP.** Pseudonym serves HTTP
+  only. Over any network but loopback, TLS in front is what keeps the
+  token secret: a proxy, or the platform's own. The README says so.
+- **Not covered by the Docker smoke test.** Adding checks there changes
+  its pinned count (ADR-046 amendment H) and needs a local Docker run; the
+  integration tests run the same server code.
+- **Tests:** `test/unit/gateway/client-token.test.ts` (the header rule,
+  the comparison) and `test/integration/client-token.test.ts` (the real
+  server: 401 before the body is parsed, `/health` open, the token never
+  in a log line or at the provider, unchanged behaviour with the token
+  unset), and the env rules in `env.test.ts`. Mutations in
+  `scripts/mutations/client-token.ts`.
+
+---
+
+<a id="adr-053"></a>
+
+## ADR-053: Shutting down without cutting requests in flight (2026-11-30; the user's decision)
+
+**Status.** Accepted. Raised in a review on 2026-11-30; the user chose to
+drain requests on a stop signal over documenting that a stop cuts them.
+
+**Context.**
+
+- **`main.ts` handles no stop signal.** Node's default for `SIGTERM` and
+  `SIGINT` without a handler is to end the process at once. `docker stop`
+  sends `SIGTERM` (through Docker's init, which the compose file and the
+  documented `docker run` both use, ADR-046), so every request in flight
+  is cut: a non-streamed one gets a reset connection, and a stream stops
+  mid-answer with no `error` event, which ADR-019 promises for every
+  failure after the first chunk.
+- **What Fastify's `close()` does**, read in Fastify 5.12.6's source on
+  2026-11-30: it stops accepting connections, answers a new request on a
+  connection already open with a 503, closes keep-alive connections that
+  are idle (`forceCloseConnections` defaults to `'idle'` where Node's
+  server has `closeIdleConnections`), lets requests already running end,
+  and resolves when the last connection closes.
+- **Docker waits 10 s** by default after `SIGTERM`, then sends `SIGKILL`.
+- **The name worker cannot be stopped mid-call** (bug-log 68; ADR-037,
+  step 4b): `worker.terminate()` during an inference ended the process
+  abnormally on Windows, 5 times of 5.
+
+**Options.**
+
+1. **Document only:** a stop cuts what is in flight.
+2. **Drain on `SIGTERM` and `SIGINT`, with a deadline.**
+3. **Drain, and at the deadline end every open stream with its `error`
+   event.** Needs the gateway to keep a list of open streams and a way to
+   end each from outside; more than option 2 for the one case that runs
+   past the deadline.
+
+**Decision: option 2.** `src/shutdown.ts`, `shutdownHandler`, wired in
+`main.ts` for `SIGTERM` and `SIGINT`:
+
+- **First signal:** one line on standard error, "shutting down on
+  SIGTERM: finishing requests in flight, for at most 8 s", then
+  `app.close()`. When it resolves, the process exits with 0. If it
+  rejects, it exits with 1.
+- **The deadline: 8 s** (`SHUTDOWN_DEADLINE_MS`), 2 s inside Docker's
+  default 10 s, so that the gateway exits on its own terms rather than by
+  `SIGKILL`. At the deadline it writes one line and exits with 1, whatever
+  is still open. The timer does not keep the process alive on its own.
+- **A second signal** (a second Ctrl+C) exits at once, with 1.
+- **Idle connections are closed every 100 ms while draining**
+  (`IDLE_SWEEP_MS`), added after the first test against a real server
+  hung (bug-log 78): a keep-alive connection whose request was in flight
+  at the signal becomes idle only afterwards, and `close()` alone would
+  wait for Fastify's 72 s keep-alive timeout.
+- **The lines name the signal and the deadline only.** Nothing about a
+  request.
+- **The name worker is left alone.** Nothing calls `terminate()` on it;
+  the process exits around it.
+
+**Consequences.**
+
+- **A request or stream that ends within 8 s of the signal is answered in
+  full.** One that runs longer is cut at the deadline as before, with no
+  `error` event: a long answer from a local model on a CPU can take
+  minutes, so this does not cover every stream. To give them longer, raise
+  Docker's stop timeout and the deadline together; the deadline is a
+  constant, not a setting.
+- **During the 8 s**, a new connection is refused, and a new request on an
+  open keep-alive connection gets Fastify's 503, which OpenAI's SDKs
+  retry, against whatever replaces this instance.
+- **Exiting while the name model is mid-call is not tested.** After a
+  drain no request is waiting for names, but a call can still be running
+  past its request's timeout (ADR-037: it is waited out, never stopped).
+  If the process exits during one, bug-log 68's abnormal end may change
+  the exit code; nothing is left to send by then.
+- **On Windows** a console's Ctrl+C is `SIGINT` and drains the same way.
+  Node's documentation (process, "Signal events", v22) says `SIGTERM` is
+  not supported on Windows, though it can be listened on: the handler is
+  installed, but nothing on Windows raises it. Production is Linux
+  (ADR-016).
+- **Tests:** `test/unit/shutdown.test.ts`: the handler with fakes (exit
+  codes, the deadline, a second signal, a failing close, the lines), and a
+  real server listening on a port, where a request in flight when the
+  signal arrives is answered in full and a new connection is refused.
+  Mutations in `scripts/mutations/shutdown.ts`.
+
+---
+
+<a id="adr-054"></a>
+
+## ADR-054: Moving off Node 22 before its end of life (2026-11-30; proposed)
+
+**Status.** Proposed, not decided. Nothing is switched: `.nvmrc`,
+`engines`, CI and the Docker base image all still name Node 22. Written at
+the user's request after a review on 2026-11-30, so that the move is
+decided before it is forced.
+
+**Context.**
+
+- **Release dates**, from the Node.js Release working group's
+  `schedule.json` (read 2026-11-30 through a fetch tool that returned the
+  file through an extraction step, so check them against the file before
+  acting on them):
+
+  | Line | LTS from   | Maintenance from | End of life |
+  | ---- | ---------- | ---------------- | ----------- |
+  | 22   | 2024-10-29 | 2025-10-21       | 2027-04-30  |
+  | 24   | 2025-10-28 | 2026-10-20       | 2028-04-30  |
+  | 26   | 2026-10-28 | 2027-10-20       | 2029-04-30  |
+
+  On 2026-11-30, then, 22 and 24 are both in maintenance, and 26 is the
+  line in active LTS. nodejs.org's release page that day listed 22.23.5,
+  24.22.3 and 26.13.1 as each line's latest; `.nvmrc` says 22.23.3.
+
+- **What names Node 22 today:** `.nvmrc` (22.23.3, which CI reads),
+  `engines` (`>=22.20.0`, ADR-016's floor for `--disable-sigusr1`), and the
+  Docker base image `node:22.23.3-bookworm-slim`, pinned by digest
+  (ADR-046, which has the bump procedure). `@types/node` is already
+  26.6.3.
+- **Already run on 26:** the machine this project is developed on runs
+  Node 26.13.0 globally. On 2026-11-30 the whole suite passed on it (3,532
+  passed; the one skipped test is the check that runs only on the
+  `.nvmrc` Node), and on 22.23.3 (3,533 of 3,533), with the same tree.
+  Both report Unicode 17.0, the digit table's (ADR-007, bug-log 44).
+- **The person-name figures.** Node's version is not one of ADR-036's
+  frozen inputs, but the runtime (`onnxruntime-node` 1.30.0) is a native
+  addon that Node loads, and the figures are pinned by span hashes, not
+  by reasoning. Whether a new Node changes the spans is a measurement:
+  `npm run eval:names` on the new Node, against the existing baseline.
+  `eval:names` has never been run on 26.
+
+**Options.**
+
+1. **Stay on 22 until close to 2027-04-30**, then move. Least work now;
+   the move then happens under a deadline.
+2. **Move to 24.** Already in maintenance; ends 2028-04-30, a year before 26.
+3. **Move to 26.** Active LTS until 2027-10-20, ends 2029-04-30: the
+   longest support of the three, and the version the suite already passes
+   on here.
+
+**Recommendation: option 3, the newest 26.x at the time of the move**, in
+one change, with these steps:
+
+1. **Pre-register the names comparison** in this ADR and commit it before
+   running it, as ADR-036 requires of any measurement it governs. Proposed
+   rule, the same as ADR-036's: both span hashes identical to
+   `eval/names-baseline.json` on the i5-12450H means the published names
+   figures stand unchanged; any difference means they describe Node 22 and
+   are relabelled so, never re-earned (the held-out set is spent).
+2. Bump `.nvmrc`, `engines` (to the new line's floor, with
+   `--disable-sigusr1` checked to still exist), and the Docker base image
+   by ADR-046's procedure (new tag, new digest; check whether that line's
+   slim image is still Debian 12, since ADR-036's Linux reproduction was
+   on bookworm).
+3. Regenerate the digit table only if the new Node's Unicode differs
+   (`npm run gen:digits` refuses an older Unicode; ADR-007).
+4. Run the full gate, the Docker smoke test (31 checks, 40 with the
+   model), and `eval:names` on the new Node.
+
+**Consequences, if accepted.**
+
+- CI, the image and local development move together; `engines` no longer
+  allows 22.
+- The names figures either stand (hashes identical) or are relabelled as
+  Node 22's. Which, is decided by the measurement, not assumed.
+- The README's tech-stack line and status say Node 26.
+
+**Waiting for the user:** whether to accept, which option, and when.
+
+---
+
+<a id="adr-055"></a>
+
+## ADR-055: The README keeps the overview; the measured results move to docs (2026-12-01; the user's decision)
+
+**Status.** Accepted. Raised in a review on 2026-12-01; the user chose
+option 2 (offered to them as "A").
+
+**Context.**
+
+- The README was 1,104 lines (`wc -l` on the working tree, 2026-12-01,
+  with the uncommitted work of 2026-11-30 in it). A reader with a few
+  minutes met per-CPU footnotes, an upgrade guide and the full threat
+  model before reaching the design.
+- Three things tied text to the README by exact position or wording:
+  `npm run eval` wrote its results block between `eval:start` and
+  `eval:end` markers in `README.md` and failed when it was stale;
+  `test/unit/readme-facts.test.ts` read about 40 phrases from
+  `README.md`; and three mutation lists (`readme-facts.ts`,
+  `phase8-readme.ts`, `demo-recording.ts`) edit README text by find
+  strings that must occur exactly once.
+
+**Options.**
+
+1. **Keep the generated block in the README** and move everything else.
+   No tooling change; the README stays at about 300 lines, mostly tables.
+2. **Move the block to `docs/results.md` too**, point `eval/run.ts` at it,
+   and keep a short headline table in the README that the facts test
+   checks against `eval/baseline.json`.
+
+**Decision: option 2.**
+
+- **Moved word for word**, by line range rather than retyped, so every
+  find string still matches; only links, and a word where "above" or
+  "below" stopped pointing at the right thing, changed. Measured results,
+  the model measurement and the name-detector choice to
+  `docs/results.md` (new), with the real-provider runs from the README's
+  proof list. The person-name overview and its CPU table to
+  `docs/person-names.md`. The supported-types table to
+  `docs/detection.md`. What the threat model protects and does not, the
+  free tier, who can call the gateway and what the logs hold, to
+  `docs/threat-model.md`. Running locally, Gemini, start-up messages,
+  Docker, CI and unsupported input to `docs/running.md` (new). The
+  upgrade notes to `CHANGELOG.md` (new), with the optional client token
+  (ADR-052) added as an entry. The same day the user put `CHANGELOG.md`
+  in `.gitignore`: it is a local file, not in the repository, so the
+  upgrade notes that were public in the README no longer are.
+- **Dropped, not moved:** the README's short versions of "which matches
+  count" and the known gaps, and its summaries of the inside-Pseudonym,
+  container and telemetry entries. The pages they summarised hold the
+  full text, and a second copy of a checked phrase would let a mutation
+  of one copy survive.
+- **Kept in the README:** the status box, the demo and its caption, the
+  promise, a `Threat model (summary)` heading (`SECURITY.md` links to it)
+  with the "Disclosed: a dependency's telemetry" entry (the Windows
+  start-up line points at it), and new short sections: how it works, how
+  it is proven, a five-minute code tour, quick start, what it accepts.
+- **Tooling.** `eval/run.ts` writes and checks `docs/results.md`; the
+  helpers in `eval/report.ts` are renamed (`resultsBlock`,
+  `withResultsBlock`, `RESULTS_START`, `RESULTS_END`); the markers are
+  unchanged. `readme-facts.test.ts` reads each fact from the page its text
+  is now on. The README's new text paraphrases, never repeats, a figure
+  checked on another page, for the same reason as above.
+- **New check:** the README's headline table (values other than names not
+  fully redacted, and names not redacted, on both datasets, names off) is
+  computed in the facts test from `eval/baseline.json`'s per-type counts:
+  counts only, nothing of the held-out file. Mutations T1 to T3 (the
+  README) and E4 (the stored held-out counts) are added to
+  `scripts/mutations/readme-facts.ts`; the existing ones now name the page
+  their text moved to, and R14 to R16 target the install section of
+  `docs/person-names.md`, the one place that states the download.
+
+**Consequences.**
+
+- The README went from 1,104 lines to 284 (`wc -l` on the working tree,
+  2026-12-01, before and after, neither committed). Its first 82 lines,
+  the pitch, demo and promise, are unchanged.
+- The tables are one click from the README instead of on it; the
+  headline table is the first figure a reader sees, and it leads with the
+  held-out set and the names gap.
+- Older ADRs, the bug log and the testing guide's dated sections still
+  say "the README's results block". They describe what was true when
+  written and are not rewritten; the current procedure in the user manual
+  and the testing guide names `docs/results.md`.
+- **Not yet run when this was written:** the test suite and the updated
+  mutation lists. Vitest could not start in the session that made the
+  change (the lower-case drive letter fault, which the testing guide
+  describes); their results go in the testing guide when they are run.
+- **Run later on 2026-12-01:** the suite passed (3,615 of 3,616, one
+  skipped as before), and the two retargeted lists caught every mutation:
+  `readme-facts.ts` 25 of 25, `phase8-readme.ts` 14 of 14 (testing guide,
+  "The gate for parts 1, 2 and 4").
+
+---
+
+<a id="adr-056"></a>
+
+## ADR-056: Measuring what the gateway itself costs a request (2026-12-01; proposed)
+
+**Status.** Proposed: a measurement plan, to be committed before the run
+it governs (rule 6). The tool, `scripts/bench.ts`, exists; only its
+`--quick` check has run, and those runs are not a measurement. They found
+bug-log 79.
+
+**Context.**
+
+- Nothing published says what Pseudonym adds to a request when names are
+  off, the default: no latency, throughput or event-loop figure. For a
+  gateway that is the first question a reviewer asks.
+- Redaction and restoration run synchronously on the one JavaScript
+  thread (`server.ts`). The timing tests (ADR-023, ADR-032) show they are
+  linear, not that they are fast, nor what they do to other requests.
+- The check runs suggest the cost is large for big messages and that a
+  stall can fail requests (bug-log 79).
+
+**Options for the tool.** autocannon (a new dependency), k6 (a separate
+binary, not installed through npm), or a script on Node's own
+`perf_hooks`: `createHistogram` for latency percentiles and
+`monitorEventLoopDelay` for the event loop. **Chosen: the script**, no
+new dependency (rule 7). Chosen while the user had asked for the work to
+continue without stopping, as the recommended option; the user can
+overrule it before this plan is committed.
+
+**The measurement, fixed before it runs.**
+
+- **What runs:** `npx tsx scripts/bench.ts --out <file outside the
+repository>`, unchanged from the commit that holds this ADR. The real
+  gateway (`buildServer`, the real adapter, info-level logging to a
+  discarding stream) on the main thread; a stub provider that echoes the
+  last message, and the load generator, in a worker thread.
+  Non-streaming, names off.
+- **Scenarios:** message text of 1 KiB, 16 KiB and 240 KiB (the largest
+  that fits the 256 KiB body limit with its envelope), each with 1 and 16
+  concurrent clients; 2,000, 1,000 and 200 requests after a warm-up of a
+  tenth. Each scenario runs the same requests straight to the stub first,
+  as the baseline.
+- **Reported, per scenario:** latency p50 and p99 straight to the stub
+  and through the gateway, the gateway's requests per second, its
+  event-loop delay p99 and maximum, and failures by status. The gateway's
+  cost is shown as the two latencies side by side, not subtracted:
+  percentiles do not subtract.
+- **Where and how often:** the Intel Core i5-12450H the other figures were
+  measured on, on mains power, with nothing else heavy running; three
+  runs. Every figure published is the worst of the three, rounded up to
+  the precision shown (ADR-049); the CPU, core count and Node version come
+  from the output file. The stub keeps Node's default 5 s keep-alive.
+- **Published:** a section in `docs/results.md` and one line in the
+  README, dated, with the machine. The `--quick` numbers are never
+  published.
+
+**What the check runs already show (added in place 2026-12-18, before
+this plan is committed or measured).** The rule below is not blind. Every
+`--quick` run so far stalled the event loop for 5.5 to 6.6 s at 240 KiB
+with 16 clients, and 9 of 20 of those requests failed with 502 (bug-log
+79). So the rule will almost certainly send part 2b ahead, and the
+measured run is expected to document the state before it rather than
+decide it. It is kept, unchanged, so that the before and after figures
+come from one plan written before either. Two parts of that result must
+not be confused:
+
+- **The stall is the gateway's own.** Synchronous redaction holds the one
+  thread; while it does, nothing else is served, `/health` included. The
+  image's health check fails any check that takes over 5 s, and three
+  failures in a row mark the container unhealthy (`Dockerfile`).
+- **The 502s depend on the stub.** They come from the stub's 5 s
+  keep-alive running out during the stall (with 65 s, none failed). A real
+  provider's keep-alive may be longer or shorter, so the failure count is
+  a property of this setup, not a prediction for any provider.
+
+Part 2b's case rests on the first.
+
+**The rule for part 2b, fixed before measuring.** Detection moves off the
+event loop (a worker pool) if, in the 240 KiB scenario with 16 clients,
+the event-loop delay p99 is over 100 ms in any of the three runs, or any
+request fails in any scenario. Otherwise it stays where it is, and the
+figures are published as they are.
+
+**Consequences.**
+
+- The README gains a measured cost for the default configuration, or a
+  measured reason for part 2b.
+- Not covered: streaming, names on (ADR-036 measured those separately),
+  real providers' own latency, other machines.
+
+---
+
+<a id="adr-057"></a>
+
+## ADR-057: A per-type policy: redact, block or allow, and allowed values (2026-12-01; the user's decision)
+
+**Status.** Accepted. Part 4 of the 2026-12-01 review plan; the user
+approved the part and chose the recommended option on each of the three
+questions below.
+
+**Context.** Every detected value is redacted; there is no other choice.
+An operator may want some types never sent at all (a request with an
+Aadhaar number refused rather than redacted), and some values sent as
+written (the company's own support address, IP addresses in a log the
+model is asked to read). Either changes what the promise covers.
+
+**Decision.**
+
+- **Configuration.** `PSEUDONYM_POLICY=AADHAAR:block,CARD:block,IP:allow`.
+  A type not listed is `redact`, so an unset variable changes nothing.
+  `PSEUDONYM_ALLOW_VALUES=EMAIL:support@example.com,PHONE:+918012345678`
+  lists single values, compared by the type's value key (ADR-013), so a
+  phone number matches however it is written. An unknown type or action,
+  a type listed twice, a malformed entry, `PERSON` in either variable with
+  names off, and `PERSON:allow` (that is names off) refuse to start; the
+  error names the variable, never the value. Start-up prints which types
+  are allowed or blocked and how many values are allowed per type, never
+  the values.
+- **block.** Detection runs over every text of the request, the whole
+  history and `stop`. If any detection is of a blocked type, the request is
+  refused with 422 `blocked_by_policy`, before the provider is called,
+  streaming or not. The message names the blocked types found, in the
+  priority order of `DETECTION_TYPES`; never a value, a message index or an
+  offset (question 2: types only). A block acts on every detection of the
+  type, exactly what would have been redacted, false positives included
+  (question 3).
+- **allow (a type).** What would have been detected as that type is not
+  reported, but takes no part in overlap resolution: any other type's
+  detection over it still wins. Unlike the "keep" candidates of ADR-026,
+  an allowed candidate does not drop a detection with exactly its span:
+  some IPv4 addresses are also valid mobile numbers, digit for digit, and
+  allowing IP addresses must not send phone numbers (bug-log 82). The
+  safety net (ADR-011) leaves an allowed value alone
+  only when it is written in digits and separators alone (a phone number,
+  a card, an IPv4 address), since those digits are the value. In one with
+  a letter (an email address, a UPI ID) a long number is still redacted as
+  NUMBER: the Aadhaar detector does not look inside an address, so this is
+  what keeps an Aadhaar number written in an allowed email from being sent
+  (bug-log 80). The cost is over-redaction, never a leak: `IP:allow` with
+  an address that also reads as a valid phone number still redacts it, as
+  a phone. `NUMBER:allow` turns the safety net off.
+- **allow (a value).** Checked after detection, on the final span: a
+  detection whose type and value key match an allowed value is left as
+  written. A longer span that only contains the value does not match. A
+  value detected as a different type (a phone number taken by the safety
+  net as NUMBER) does not match either. An allowed value is checked before
+  a block, so `EMAIL:block` with one allowed address refuses every other
+  address.
+- **The promise** (question 1). Its sentence is unchanged; a sentence
+  after it says it holds for the default policy, that an allowed type or
+  value is sent as written, and that a blocked one is never sent.
+
+**Consequences.**
+
+- An allowed type is outside the promise and the no-leak test, by the
+  operator's choice; the threat model says so.
+- A blocked type in an old message blocks every later request of that
+  conversation, since the client resends the history (ADR-012).
+- The evaluation and every default-configuration test are unchanged: the
+  default policy is the behaviour before this ADR.
+
+### Amendment (2026-12-18, the user's decision): allowed values that never match, and a no-leak test per allowed type
+
+**Context.** A review on 2026-12-18 found two things. An allowed value that
+the gateway never reads as the type it is listed under (`PHONE:12345`, or
+a number the safety net takes as `NUMBER` but which is also a valid phone
+number) was accepted in silence; it never matches, so the operator
+believes a value is sent that never is. And the policy was tested only on
+hand-picked cases: bugs 80 and 82 were found by a probe and a mutation
+run, never by a test that looked widely.
+
+**Options for the value check.** Warn at start-up; refuse to start; or
+only document it. Refusing would reject valid entries: the keyword-only
+types (DOB, passport, voter ID) and values that fail their checks are
+detected only with a keyword nearby, which the check cannot see.
+**Chosen: warn** (the recommended option).
+
+**Decision.**
+
+- `readsAs(type, value)` (`redact.ts`) runs detection on the value alone,
+  then after one keyword for its type (`passport `, `password=` for a
+  secret, and so on), and is true only if one detection of exactly that
+  type covers the whole value. `PERSON` is not checked: names come from
+  the name model, which is not loaded for this.
+- At start-up, `policy warning:` names the types and how many values of
+  each never match (`PHONE 2, EMAIL 1`), never a value. The gateway
+  starts; those values are redacted as usual.
+- A new test, `test/integration/no-leak-policy.test.ts`, runs the no-leak
+  test's seeded histories through the real gateway once per planted type
+  `T`, with `T:allow`. A value of another type may be sent only if the
+  default policy itself reads it as `T` and nothing else (a planted bank
+  number that is a valid mobile number, with phones allowed); anything
+  else is a leak. Because those histories never nest one value in
+  another, and a probe showed the naive policy (detect, then drop the
+  allowed type) leaks nothing on them, a second block builds the nested
+  cases: numbers inside an allowed email or UPI ID (bug-log 80) and IPv4
+  addresses that are also mobile numbers (bug-log 82).
+
+**Consequences.**
+
+- The warning is a lower bound: a value that passes can still fail to
+  match in a message where it needs a keyword and has none.
+- Mutations PO17 to PO19 run the new test alone (the naive policy, and
+  bugs 80 and 82 brought back); PO20 to PO23 cover the warning.
+- Found while writing the test, and by design: with `IP:allow`,
+  `203.0.113.100` and above are still redacted, as phone numbers, since
+  their digits form valid Indian landline numbers. Allowing a type never
+  overrides another type's reading of the same text.
+
+---
+
+<a id="adr-058"></a>
+
+## ADR-058: Opt-in metrics with counts and timings only (2026-12-01; the user's decision)
+
+**Status.** Accepted. Part 5 of the 2026-12-01 review plan. The user
+approved the part (a hand-written Prometheus text endpoint, no
+`prom-client`, counts and latency only, behind the gateway token) and
+chose the recommended answer to each of three questions.
+
+**Context.** An operator has no way to see what the gateway does: how
+many requests, how many values of each type were redacted or blocked,
+how long requests take, or whether the event loop is stalling (bug-log
+79). The only signal is the log. But every number about requests is
+about someone's text, so what is counted, and who can read it, is the
+design.
+
+**Decision.**
+
+- **Off by default** (question 1). `PSEUDONYM_METRICS=true` adds
+  `GET /metrics`. With `PSEUDONYM_GATEWAY_TOKEN` set it needs the same
+  bearer token as the chat endpoint (the same `onRequest` check, ADR-052);
+  without one it is as open as the chat endpoint, and start-up warns when
+  the gateway listens off loopback. Unset, there is no route and no hook.
+- **Format.** The Prometheus text format, version 0.0.4, written by hand
+  in `src/gateway/metrics.ts` (rule 7: no dependency for a few counters).
+- **Families** (question 2, all four recommended):
+  - `pseudonym_requests_total{status,stream}`: chat requests answered, by
+    HTTP status and `stream` = `true`, `false`, or `unknown` (refused
+    before the body was parsed).
+  - `pseudonym_values_redacted_total{type}` and
+    `pseudonym_requests_blocked_total{type}`: one series per detected
+    type, all present from the start at 0.
+  - `pseudonym_request_duration_seconds`: a histogram of the whole
+    request, provider and stream included; buckets 0.005 s to 10 s as
+    Prometheus's defaults, plus 30, 60 and 120 s for slow local models.
+  - `pseudonym_redaction_duration_seconds`: a histogram of the time
+    `redactRequest` holds the event loop per request (bug-log 79); buckets
+    0.001 s to 10 s.
+  - `pseudonym_event_loop_delay_seconds{stat}`: `p50`, `p99` and `max`
+    from Node's `monitorEventLoopDelay`, reset at each scrape.
+- **What a value count counts** (question 3): distinct values, the
+  placeholders assigned in the request's mapping, per type. Typed
+  placeholders (`LITERAL`) are not counted.
+- **Labels come only from the code's own lists:** a type from
+  `DETECTION_TYPES`, a status code, `true`/`false`/`unknown`, `p50`/
+  `p99`/`max`. Nothing from a request ever becomes a label or a value.
+
+**Consequences.**
+
+- Counts per type are a weak side channel: on a quiet gateway, one
+  Aadhaar number at 10:03 can point at one request. That is why it is
+  off by default and behind the token; the threat model says so.
+- A client resends its history, so a value is counted again on every
+  later request of the conversation: the count is values redacted, not
+  people.
+- A request whose client leaves before the response ends is not
+  counted (Fastify never finishes it). Counters live in one process:
+  each replica has its own, and a restart starts them at 0.
+- The event-loop figures are reset at each scrape, so two scrapers of
+  one gateway each see part of the picture.
+
+### Amendment (2026-12-18, the user's decision): how started streams end
+
+**Context.** A review on 2026-12-18: a stream's status, 200, is sent with
+its first byte, so a provider failure after that (an `error` event at the
+end of the stream, ADR-019) was counted in `pseudonym_requests_total` as a
+200, and a client that left mid-stream was not counted at all. An
+operator could see neither.
+
+**Options.** A counter of stream outcomes; the same with the error's code
+as a second label; or documenting the gap only. **Chosen: the outcome
+counter** (the recommended option): three series, no code label.
+
+**Decision.**
+
+- `pseudonym_stream_outcomes_total{outcome}`, `outcome` from
+  `STREAM_OUTCOMES`: `completed` (`[DONE]` sent), `failed` (an `error`
+  event sent instead) or `client_left` (the client's connection closed
+  before the response was written in full). All three are present from
+  the start at 0.
+- Counted when the stream ends, whichever way, by the generator's
+  `finally` in `server.ts`; the rule is `streamOutcome()` in `metrics.ts`.
+  A stream whose consumer stopped before the last event is `client_left`:
+  only a closed connection stops it.
+- `pseudonym_requests_total` is unchanged: it still counts the 200.
+
+**Consequences.**
+
+- A stream that failed after it started is visible: its 200 in
+  `requests_total`, and `failed` here.
+- A client that leaves a streamed answer is now counted, as
+  `client_left`. One that leaves a request that is not streamed is still
+  not counted anywhere.
+- Mutations ME15 to ME19.
+
+---
+
+<a id="adr-059"></a>
+
+## ADR-059: A local playground against a stub provider (2026-12-01; the user's decision)
+
+**Status.** Accepted. Part 6 of the 2026-12-01 review plan. The user
+approved the part (local only, `npm run playground`, against a stub,
+never served by the gateway) and chose the recommended answer to each of
+four questions.
+
+**Context.** The README's demo is a recording. Someone who wants to see
+redaction, tolerant restoration, restoration safety and the streaming
+restorer for themselves has to set up a model and write requests by
+hand. A page that shows, side by side, what was sent, what the provider
+saw, what it answered and what came back would make each claim visible
+in a minute, with no model and no key.
+
+**Decision.**
+
+- **The real path** (question 1). `npm run playground` starts, on
+  127.0.0.1 only: the real gateway (`buildServer` and the real adapter,
+  unchanged), a stub provider that records what it received, and a page
+  server. The page server is the gateway's client: it posts to the
+  gateway over HTTP like any application and returns, for each message,
+  what the stub saw and answered and what the gateway gave back. The
+  gateway gains no route and no setting.
+- **Demos** (question 2, all recommended). The stub answers in one of
+  three modes: echo (it quotes the message it received), loose rewrites
+  (each placeholder rewritten as models do, to show tolerant
+  restoration), and an injection attempt (a markdown image and a link
+  whose URLs carry a placeholder, to show restoration withheld in URLs).
+  A stream switch makes it stream in 3-character chunks, which split
+  placeholders, and the page lists the chunks the provider sent next to
+  those the client received. The gateway reads `PSEUDONYM_POLICY` and
+  `PSEUDONYM_ALLOW_VALUES` from the environment, to show a block. Names
+  stay off (they need the model files).
+- **Where, and how tested** (question 3). `scripts/playground.ts` and
+  `scripts/playground/`: plain HTML and JavaScript, no framework, no build
+  step, no new dependency (the page server uses Fastify, already one).
+  Outside the coverage gate, like `scripts/bench.ts`; one integration
+  test starts it on port 0, checks every server binds to 127.0.0.1, and
+  runs echo, loose, injection, streamed and blocked round trips.
+- **Examples** (question 4). An "example" button asks the page server for
+  a message built by the seeded generators in `src/synthetic/`; cards use
+  the published test number `4111 1111 1111 1111`. Nothing personal-
+  looking is written into a file. Generated values exist only in the
+  running process and the local page (rule 4).
+
+**Consequences.**
+
+- The page shows what the provider saw. That is the redacted text the
+  provider would get anyway, never the mapping, which stays inside the
+  gateway for one request as before (ADR-012).
+- It demonstrates the code paths, not a model's behaviour: the stub's
+  rewrites are the ones the code is known to handle. What real models do
+  is measured elsewhere (ADR-017, ADR-033).
+- It is a development tool: not in the Docker image, and not reachable
+  from another machine.
