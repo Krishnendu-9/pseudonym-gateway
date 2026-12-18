@@ -127,12 +127,15 @@ describe('metrics on', () => {
     await post(gateway, chatBody(`Aadhaar ${AADHAAR}, card ${CARD}, mail canary@example.org`));
     await post(gateway, '{"model": "canary@example.org"');
     const text = (await scrape()).body;
+    // The whole card number, as sent and without its spaces: not a part of
+    // it, since timing sums print every digit a float has (bug-log 84).
     expect([
       text.includes(AADHAAR),
-      text.includes('4111'),
+      text.includes(CARD),
+      text.includes(CARD.replaceAll(' ', '')),
       text.includes('canary'),
       text.includes('example'),
-    ]).toEqual([false, false, false, false]);
+    ]).toEqual([false, false, false, false, false]);
   });
 });
 

@@ -3430,3 +3430,70 @@ the reason.
 **Guarded by:** `test/unit/detection/detect-policy.test.ts`, "an allowed
 IP address never drops a phone reading with exactly its span", and
 mutation PO9, which it now has to catch.
+
+## 83. On Node 22, a provider that went quiet mid-answer could hang the call forever (2026-12-19, found by CI)
+
+**Symptom:** CI run 135 on `main` (the merge of Dependabot PR 7, which
+changed no code) failed one test: `ollama.test.ts`, "a gap longer than
+the timeout → timeout", "Test timed out in 30000ms". That test needs
+about 2 s. The CI run after the merge of PR 6 had failed too, while the
+two merges between them passed, and the whole check job passed in a
+local copy of the same commit (Node 26).
+
+**Root cause:** both provider calls stop a slow provider by aborting the
+signal they gave `fetch`, and relied on `fetch` to pass that abort on to
+the pending read of the body. On Node 22 (the CI's Node, `.nvmrc`, and
+the Docker image's), that stopped working after a garbage collection
+while the body was being read. A probe forced a collection after the
+headers, on Node 22.23.3: a stream that went quiet after its first chunk
+hung 10 times in 10 (without the forced collection, 10 in 10 failed with
+`timeout`), and `complete()` with half a body hung 9 in 10. While
+waiting for the headers, both still timed out 10 in 10. On Node 26 none
+hung. A trace showed the timer firing and the signal aborting, and the
+read still never settling. The first fix tried, one plain
+`AbortController` in place of `AbortSignal.any` (whose result we did not
+keep), changed nothing, and nor did keeping the `Response`; a plain
+`fetch` with a strongly held controller, in a probe, did not hang. So
+the path from the abort to the read is lost inside `fetch`, in objects
+our code never holds; which one was not found. A client leaving went
+through the same path. So on Node 22 a provider that stopped partway
+through an answer could hold a request open until the client gave up.
+The CI runs hit it when a collection happened to fall in that test's
+2 s gap.
+
+**Fix:** `CappedReader` (`src/providers/body.ts`) now takes the signal
+and fails a pending read itself as soon as the signal aborts, so the
+timeout no longer depends on `fetch` passing the abort on; cancelling
+the reader then releases the connection, as before. The plain
+controller (`abortedWith` in `openai-compatible.ts`) was kept: every
+link in it is a strong reference, so nothing about the abort itself is
+left to a collection.
+
+**Guarded by:** `test/unit/providers/timeout-after-gc.test.ts`, which
+forces a collection while the provider is quiet, for a stream and for
+`complete()`, and expects `timeout`. With Node 22 it failed before the
+fix (2 of 2, `'hang'`) and after the first fix tried, and passes now;
+the CI runs the suite on Node 22. On Node 26 it passes either way.
+`test/unit/providers/body.test.ts` covers the reader's own abort, and
+`ollama.test.ts` a caller that left before the call.
+
+## 84. The metrics canary test failed on a timing figure (2026-12-19, found by a full run)
+
+**Symptom:** a full `npm test` run, while bug 83 was being fixed: one
+failure, `metrics.test.ts`, "never holds a value from a request
+(canary)", with `[false, true, false, false]`: the scrape contained
+`4111`. The coverage run just before it, on the same code, passed.
+
+**Root cause:** the test looked for the card number's first four digits,
+not the number. The scrape prints timing sums and event-loop delays with
+every digit a JavaScript number has (`pseudonym_request_duration_seconds_sum`
+and the rest), so any four digits turn up there now and then by chance.
+Nothing from the request was in it: the other three checks held, and the
+card number never reaches the metrics code, which takes counts, types and
+timings only (ADR-058).
+
+**Fix:** the test looks for the whole card number, as sent and without
+its spaces, as it already did for the Aadhaar number.
+
+**Guarded by:** the same test, `test/integration/metrics.test.ts`,
+"never holds a value from a request (canary)".

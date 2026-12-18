@@ -354,6 +354,23 @@ async function* streamEvents(
   }
 }
 
+/**
+ * The controller whose signal one call gives `fetch` and its body reader:
+ * aborted when the caller's `signal` is, and by the call's own timeout.
+ * One plain controller rather than `AbortSignal.any` over the caller's
+ * signal and `AbortSignal.timeout`: it is held by the listener on the
+ * caller's signal and by each pending timeout's callback, so whether an
+ * abort arrives never depends on what a garbage collection keeps (bug-log
+ * 83, where a collection did break the path from the abort to a body read
+ * inside `fetch`; the reader now watches the signal itself).
+ */
+function abortedWith(signal: AbortSignal): AbortController {
+  const upstream = new AbortController();
+  if (signal.aborted) upstream.abort();
+  else signal.addEventListener('abort', () => upstream.abort(), { once: true });
+  return upstream;
+}
+
 /** A ChatProvider for one OpenAI-compatible endpoint, carrying its profile. */
 export function createOpenAICompatibleProvider(
   config: OpenAICompatibleConfig,
@@ -390,24 +407,31 @@ export function createOpenAICompatibleProvider(
   return {
     profile,
     async complete(request: ProviderChatRequest, signal: AbortSignal): Promise<ProviderChatResult> {
-      const timeout = AbortSignal.timeout(config.timeoutMs);
+      const upstream = abortedWith(signal);
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        upstream.abort();
+      }, config.timeoutMs);
       const failure = (): ProviderFailure =>
-        timeout.aborted ? 'timeout' : signal.aborted ? 'aborted' : 'unavailable';
+        timedOut ? 'timeout' : signal.aborted ? 'aborted' : 'unavailable';
 
       let text: string;
       let reader: CappedReader | undefined;
       try {
         const response = await post(
           requestBody(config.model, request, undefined),
-          AbortSignal.any([signal, timeout]),
+          upstream.signal,
           config.maxResponseBytes,
         );
-        reader = new CappedReader(response.body, config.maxResponseBytes);
+        reader = new CappedReader(response.body, config.maxResponseBytes, upstream.signal);
         text = await reader.text();
       } catch (error) {
         await reader?.cancel();
         if (error instanceof ProviderError) throw error;
         throw new ProviderError(failure());
+      } finally {
+        clearTimeout(timer);
       }
 
       let json: unknown;
@@ -444,13 +468,17 @@ export function createOpenAICompatibleProvider(
       signal: AbortSignal,
       options: StreamOptions,
     ): Promise<ProviderStream> {
-      const timedOut = new AbortController();
+      const upstream = abortedWith(signal);
+      let timedOut = false;
       const failure = (): ProviderFailure =>
-        timedOut.signal.aborted ? 'timeout' : signal.aborted ? 'aborted' : 'unavailable';
+        timedOut ? 'timeout' : signal.aborted ? 'aborted' : 'unavailable';
       // One wait under the timeout; any failure that is not already a
       // ProviderError is named by which signal fired.
       const wait = async <T>(pending: () => Promise<T>): Promise<T> => {
-        const timer = setTimeout(() => timedOut.abort(), config.timeoutMs);
+        const timer = setTimeout(() => {
+          timedOut = true;
+          upstream.abort();
+        }, config.timeoutMs);
         try {
           return await pending();
         } catch (error) {
@@ -462,18 +490,14 @@ export function createOpenAICompatibleProvider(
       };
 
       const response = await wait(() =>
-        post(
-          requestBody(config.model, request, options),
-          AbortSignal.any([signal, timedOut.signal]),
-          config.maxStreamBytes,
-        ),
+        post(requestBody(config.model, request, options), upstream.signal, config.maxStreamBytes),
       );
       if (!/^text\/event-stream\b/i.test(response.headers.get('content-type') ?? '')) {
         await response.body?.cancel();
         throw new ProviderError('bad_response');
       }
 
-      const reader = new CappedReader(response.body, config.maxStreamBytes);
+      const reader = new CappedReader(response.body, config.maxStreamBytes, upstream.signal);
       const chunks = readChunks(reader, () => wait(() => reader.next()));
       const first = await chunks.next();
       if (first.done) throw new ProviderError('bad_response');

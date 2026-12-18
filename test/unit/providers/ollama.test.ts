@@ -353,6 +353,17 @@ describe('createOllamaProvider: failures', () => {
     expect(error.failure).toBe('aborted');
     await closed;
   });
+
+  it('a caller that left before the call → aborted, and nothing is sent, for both calls', async () => {
+    const left = AbortSignal.abort();
+    const complete = await failure(provider().complete(REQUEST, left));
+    const stream = await failure(provider().stream(REQUEST, left, { includeUsage: false }));
+    expect([complete.failure, stream.failure, mock.requests.length]).toEqual([
+      'aborted',
+      'aborted',
+      0,
+    ]);
+  });
 });
 
 describe('createOllamaProvider: the response size cap on complete (ADR-020)', () => {
