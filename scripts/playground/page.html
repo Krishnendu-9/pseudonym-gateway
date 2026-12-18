@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pseudonym playground</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --line: #8884;
+        --mark: #f5c84266;
+      }
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        margin: 0 auto;
+        max-width: 1200px;
+        padding: 1.5rem;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+      }
+      header p {
+        margin: 0 0 1rem;
+        opacity: 0.8;
+      }
+      textarea {
+        box-sizing: border-box;
+        font: inherit;
+        padding: 0.5rem;
+        width: 100%;
+      }
+      .controls div {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 0.5rem 0 1.5rem;
+      }
+      .grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      }
+      article {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.75rem;
+      }
+      h2 {
+        font-size: 0.95rem;
+        margin: 0 0 0.5rem;
+      }
+      pre {
+        font:
+          13px/1.5 ui-monospace,
+          monospace;
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      mark {
+        background: var(--mark);
+        border-radius: 3px;
+        color: inherit;
+      }
+      .empty {
+        font-style: italic;
+        opacity: 0.6;
+      }
+      ol {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        margin: 0.5rem 0 0;
+        max-height: 12rem;
+        overflow: auto;
+        padding-left: 2rem;
+      }
+      ol:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Pseudonym playground</h1>
+      <p>
+        The real gateway, with a stub in place of a model. Local only, synthetic data. Person names
+        are off, so they pass through as written. Placeholders are highlighted.
+      </p>
+    </header>
+
+    <section class="controls">
+      <label for="text">Message</label>
+      <textarea id="text" rows="5"></textarea>
+      <div>
+        <button id="example" type="button">New example</button>
+        <label>
+          The stub answers with
+          <select id="mode">
+            <option value="echo">an echo</option>
+            <option value="loose">loose rewrites ([person_1], Card_1, …)</option>
+            <option value="injection">an injection attempt (image URL)</option>
+          </select>
+        </label>
+        <label><input id="stream" type="checkbox" /> stream (3-character chunks)</label>
+        <button id="send" type="button">Send through the gateway</button>
+        <span id="status" role="status"></span>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article>
+        <h2>1. You sent</h2>
+        <pre id="sent" class="empty">Nothing yet.</pre>
+      </article>
+      <article>
+        <h2>2. The provider saw</h2>
+        <pre id="saw" class="empty">Nothing yet.</pre>
+      </article>
+      <article>
+        <h2>3. The provider answered</h2>
+        <pre id="answered" class="empty">Nothing yet.</pre>
+        <ol id="providerChunks" title="Chunks the provider sent"></ol>
+      </article>
+      <article>
+        <h2>4. You got back</h2>
+        <pre id="got" class="empty">Nothing yet.</pre>
+        <ol id="clientChunks" title="Chunks the client received"></ol>
+      </article>
+    </section>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      // Any placeholder shape restoration knows, to highlight it.
+      const PLACEHOLDER = /\[[A-Za-z]+[_ ][0-9]{1,4}\]|\b[A-Z][A-Za-z]*_[0-9]{1,4}\b/g;
+
+      function show(element, text, highlight) {
+        element.replaceChildren();
+        element.classList.toggle('empty', text === null || text === undefined);
+        if (text === null || text === undefined) {
+          element.textContent = 'Nothing: the gateway never called the provider.';
+          return;
+        }
+        let last = 0;
+        if (highlight) {
+          for (const match of text.matchAll(PLACEHOLDER)) {
+            element.append(text.slice(last, match.index));
+            const mark = document.createElement('mark');
+            mark.textContent = match[0];
+            element.append(mark);
+            last = match.index + match[0].length;
+          }
+        }
+        element.append(text.slice(last));
+      }
+
+      function listChunks(element, chunks) {
+        element.replaceChildren(
+          ...(chunks ?? []).map((chunk) => {
+            const item = document.createElement('li');
+            item.textContent = JSON.stringify(chunk);
+            return item;
+          }),
+        );
+      }
+
+      $('example').addEventListener('click', async () => {
+        const response = await fetch('/api/example');
+        $('text').value = (await response.json()).text;
+      });
+
+      $('send').addEventListener('click', async () => {
+        const body = { text: $('text').value, mode: $('mode').value, stream: $('stream').checked };
+        $('status').textContent = 'Sending…';
+        const response = await fetch('/api/send', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const out = await response.json();
+        $('status').textContent = response.ok
+          ? `The gateway answered ${out.status}.`
+          : 'The playground could not send that.';
+        show($('sent'), body.text, false);
+        show($('saw'), out.providerSaw, true);
+        show($('answered'), out.providerAnswered, true);
+        show(
+          $('got'),
+          out.error === undefined ? out.clientGot : JSON.stringify(out.error, null, 2),
+          true,
+        );
+        listChunks($('providerChunks'), out.providerChunks);
+        listChunks($('clientChunks'), out.clientChunks);
+      });
+
+      $('example').click();
+    </script>
+  </body>
+</html>
