@@ -19,6 +19,8 @@
 
 const LF = 0x0a;
 const CR = 0x0d;
+/** The byte-order mark, as a code point: written raw, it is invisible in the source. */
+const BOM = String.fromCodePoint(0xfeff);
 
 export interface SseEvent {
   readonly type: string;
@@ -90,7 +92,7 @@ export class SseParser {
     this.#lineBytes = 0;
     if (this.#firstLine) {
       this.#firstLine = false;
-      if (line.startsWith('﻿')) line = line.slice(1);
+      if (line.startsWith(BOM)) line = line.slice(1);
     }
 
     if (line === '') {

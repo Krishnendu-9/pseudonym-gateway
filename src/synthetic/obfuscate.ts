@@ -22,18 +22,21 @@ export function styleDigits(s: string, style: DigitStyle): string {
 }
 
 // Invisible characters seen in pasted text. All are Default_Ignorable_Code_Point.
-export const INVISIBLES = [
-  '​', // zero width space
-  '‌', // zero width non-joiner
-  '‍', // zero width joiner
-  '⁠', // word joiner
-  '﻿', // zero width no-break space (BOM)
-  '­', // soft hyphen
-  '‎', // left-to-right mark
-  '‏', // right-to-left mark
-  '⁦', // left-to-right isolate
-  '⁩', // pop directional isolate
-] as const;
+// Written as code points: as characters they are invisible in the source. The
+// order matters: the evaluation's generator picks from this list with a seeded
+// random stream (eval/render.ts).
+export const INVISIBLES: readonly string[] = [
+  0x200b, // zero width space
+  0x200c, // zero width non-joiner
+  0x200d, // zero width joiner
+  0x2060, // word joiner
+  0xfeff, // zero width no-break space (BOM)
+  0x00ad, // soft hyphen
+  0x200e, // left-to-right mark
+  0x200f, // right-to-left mark
+  0x2066, // left-to-right isolate
+  0x2069, // pop directional isolate
+].map((codePoint) => String.fromCodePoint(codePoint));
 
 /**
  * Disguises `s` the way pasted or deliberately obscured text might: each

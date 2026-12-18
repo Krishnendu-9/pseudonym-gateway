@@ -15,8 +15,9 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // has 4. The --maxWorkers flag cannot do this: a project's own maxWorkers wins.
 const TIMING_TESTS = 'test/**/*.timing.test.ts';
 // Tests that run the real name model (Phase 6b step 4b) need the runtime and
-// the model files (npm run fetch:model), which CI does not download yet
-// (Phase 6c). Their own project, run by npm run test:names only.
+// the model files (npm run fetch:model). Their own project, run by npm run
+// test:names only: in CI by the Names workflow (names.yml, by hand), never
+// by ci.yml.
 const NAMES_TESTS = 'test/**/*.names.test.ts';
 const TIMING_WORKERS = timingWorkers(process.env.PSEUDONYM_TIMING_WORKERS);
 
