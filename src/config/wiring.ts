@@ -14,7 +14,13 @@ import {
   type ProviderProfile,
 } from '../providers/openai-compatible.js';
 import type { ChatProvider } from '../providers/provider.js';
-import type { Env } from './env.js';
+import {
+  redactionPolicy,
+  unmatchedAllowValues,
+  type RedactionPolicy,
+} from '../redaction/policy.js';
+import { readsAs, valueKey } from '../redaction/redact.js';
+import { isLoopbackListenHost, type Env } from './env.js';
 
 const PROFILES: Readonly<Record<Env['PSEUDONYM_PROVIDER'], ProviderProfile>> = {
   ollama: OLLAMA_PROFILE,
@@ -92,12 +98,108 @@ export function baseUrlWarning(env: Env): string | undefined {
   );
 }
 
+/**
+ * A start-up warning when no client token is set and the gateway listens on
+ * an address other machines may reach (ADR-052): anyone who can reach the
+ * port then sends requests with the provider's key. The image sets
+ * HOST=0.0.0.0, so a container without a token always prints it. Names the
+ * variables and HOST's value, which is configuration, not a secret.
+ */
+export function clientTokenWarning(env: Env): string | undefined {
+  if (env.PSEUDONYM_GATEWAY_TOKEN !== undefined || isLoopbackListenHost(env.HOST)) {
+    return undefined;
+  }
+  return (
+    `PSEUDONYM_GATEWAY_TOKEN is unset and HOST ${JSON.stringify(env.HOST)} is not a ` +
+    'loopback address: anyone who can reach the port can send requests with the ' +
+    "provider's key"
+  );
+}
+
+/**
+ * A start-up warning when metrics are on with no client token, on an
+ * address other machines may reach (ADR-058): anyone who can reach the
+ * port can then read the counts per type. Names the variables and HOST's
+ * value, which is configuration.
+ */
+export function metricsWarning(env: Env): string | undefined {
+  if (!env.PSEUDONYM_METRICS || clientTokenWarning(env) === undefined) return undefined;
+  return (
+    `PSEUDONYM_METRICS=true and PSEUDONYM_GATEWAY_TOKEN is unset on HOST ${JSON.stringify(env.HOST)}: ` +
+    'anyone who can reach the port can read the request counts per type at /metrics'
+  );
+}
+
+/**
+ * The redaction policy (ADR-057), or undefined when neither variable is set:
+ * the server then redacts everything, exactly as before the policy existed.
+ */
+export function policy(env: Env): RedactionPolicy | undefined {
+  if (env.PSEUDONYM_POLICY === undefined && env.PSEUDONYM_ALLOW_VALUES === undefined) {
+    return undefined;
+  }
+  return redactionPolicy(
+    env.PSEUDONYM_POLICY ?? new Map(),
+    env.PSEUDONYM_ALLOW_VALUES ?? [],
+    valueKey,
+  );
+}
+
+/**
+ * One start-up line saying what the policy changes (ADR-057): the types
+ * blocked and allowed, and how many values are allowed per type. Never the
+ * values: they are configuration, but they are the kind of text this
+ * gateway keeps out of its logs. Undefined when nothing differs from the
+ * default.
+ */
+export function policySummary(env: Env): string | undefined {
+  const built = policy(env);
+  if (built === undefined) return undefined;
+  const parts: string[] = [];
+  if (built.block.size > 0) {
+    parts.push(`blocked (refused, never sent): ${[...built.block].join(', ')}`);
+  }
+  if (built.allow.size > 0) {
+    parts.push(`allowed (sent as written): ${[...built.allow].join(', ')}`);
+  }
+  if (built.allowValues.size > 0) {
+    const counts = [...built.allowValues].map(([type, keys]) => `${type} ${keys.size}`);
+    parts.push(`allowed values: ${counts.join(', ')}`);
+  }
+  return parts.length === 0 ? undefined : parts.join('; ');
+}
+
+/**
+ * A start-up warning when an allowed value would never match (ADR-057
+ * amendment): the gateway never reads it as the type it was listed under,
+ * so it is redacted like any other value of that type. A warning, not a
+ * refusal: the check cannot see the text a value will sit in. Names the
+ * types and how many values each, never a value.
+ */
+export function allowValuesWarning(env: Env): string | undefined {
+  const unmatched = unmatchedAllowValues(env.PSEUDONYM_ALLOW_VALUES ?? [], readsAs);
+  if (unmatched.length === 0) return undefined;
+  const counts = new Map<string, number>();
+  for (const type of unmatched) counts.set(type, (counts.get(type) ?? 0) + 1);
+  const list = [...counts].map(([type, n]) => `${type} ${n}`).join(', ');
+  return (
+    `PSEUDONYM_ALLOW_VALUES has values never detected as the type they are listed under ` +
+    `(${list}): they never match, and are redacted as usual`
+  );
+}
+
 export function serverConfig(env: Env): ServerConfig {
   const refusals = modelRefusals(env);
+  const built = policy(env);
   return {
     model: env.PSEUDONYM_MODEL,
     providerName: PROFILES[env.PSEUDONYM_PROVIDER].name,
     ...(refusals === undefined ? {} : { refusals }),
+    ...(env.PSEUDONYM_GATEWAY_TOKEN === undefined
+      ? {}
+      : { gatewayToken: env.PSEUDONYM_GATEWAY_TOKEN }),
+    ...(built === undefined ? {} : { policy: built }),
+    ...(env.PSEUDONYM_METRICS ? { metrics: true } : {}),
     bodyLimit: env.PSEUDONYM_MAX_BODY_BYTES,
     restoreInUnsafeRegions: env.PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS,
     placeholderInstruction: env.PSEUDONYM_PLACEHOLDER_INSTRUCTION,
@@ -111,7 +213,8 @@ export function serverConfig(env: Env): ServerConfig {
 // limit allows would take at the slowest name-detection speed ever measured
 // on a full 256 KiB body, with a margin. Slowest: 525.889 ms per KiB, B
 // 524.319 + F 1.570, the comparison script's run of 2026-10-03
-// (D:/pseudonym-6a/runs/2026-10-03-move-after); every other full-body run,
+// (D:/pseudonym-6a/runs/2026-10-03-move-after, on the author's machine and
+// not in the repository; ADR-037 records the figure); every other full-body run,
 // script or gateway, was between 275.0 and 442.1. 256 KiB at that speed is
 // 525.889 x 256 = 134,627.6 ms (134.7 s; times shown rounded up, ADR-049).
 // The margin, 1.5, covers the gateway's own path being slower than the

@@ -5,10 +5,15 @@
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../../../src/config/env.js';
 import {
+  allowValuesWarning,
   baseUrlWarning,
   chatProvider,
+  clientTokenWarning,
+  metricsWarning,
   modelNameWarning,
   nameOptions,
+  policy,
+  policySummary,
   providerConfig,
   serverConfig,
 } from '../../../src/config/wiring.js';
@@ -97,6 +102,39 @@ describe('serverConfig', () => {
       }),
     );
     expect([config.restoreInUnsafeRegions, config.placeholderInstruction]).toEqual([false, true]);
+  });
+
+  it('takes the gateway token from its own variable, never the provider key (ADR-052)', () => {
+    const token = 'gateway-token-0123456789abcdefghij';
+    const config = serverConfig(
+      loadEnv({
+        PSEUDONYM_MODEL: 'qwen3:8b',
+        PSEUDONYM_PROVIDER_API_KEY: 'provider-key-0123456789abcdefghij',
+        PSEUDONYM_GATEWAY_TOKEN: token,
+      }),
+    );
+    expect(config.gatewayToken).toBe(token);
+  });
+});
+
+describe('clientTokenWarning (ADR-052)', () => {
+  const WARNING =
+    'PSEUDONYM_GATEWAY_TOKEN is unset and HOST "0.0.0.0" is not a loopback address: ' +
+    "anyone who can reach the port can send requests with the provider's key";
+
+  it('warns with no token on an address others may reach, naming HOST', () => {
+    expect(clientTokenWarning(loadEnv({ PSEUDONYM_MODEL: 'm', HOST: '0.0.0.0' }))).toBe(WARNING);
+  });
+
+  it('no warning with a token, or on loopback (the default)', () => {
+    const token = 'gateway-token-0123456789abcdefghij';
+    expect(
+      clientTokenWarning(
+        loadEnv({ PSEUDONYM_MODEL: 'm', HOST: '0.0.0.0', PSEUDONYM_GATEWAY_TOKEN: token }),
+      ),
+    ).toBeUndefined();
+    expect(clientTokenWarning(loadEnv({ PSEUDONYM_MODEL: 'm' }))).toBeUndefined();
+    expect(clientTokenWarning(loadEnv({ PSEUDONYM_MODEL: 'm', HOST: '::1' }))).toBeUndefined();
   });
 });
 
@@ -213,5 +251,115 @@ describe('nameOptions', () => {
     expect(() => loadEnv({ ...base, PSEUDONYM_NAMES_MAX_QUEUE: '-1' })).toThrow(
       'Invalid environment variables: PSEUDONYM_NAMES_MAX_QUEUE',
     );
+  });
+});
+
+describe('policy and policySummary (ADR-057)', () => {
+  const withPolicy = (vars: Record<string, string>) =>
+    loadEnv({ PSEUDONYM_MODEL: 'qwen3:8b', ...vars });
+
+  it('neither variable set: no policy in the server configuration, no summary', () => {
+    expect([policy(env), 'policy' in serverConfig(env), policySummary(env)]).toEqual([
+      undefined,
+      false,
+      undefined,
+    ]);
+  });
+
+  it('reaches the server: blocked and allowed types, and allowed values by value key', () => {
+    const config = serverConfig(
+      withPolicy({
+        PSEUDONYM_POLICY: 'AADHAAR:block,IP:allow',
+        PSEUDONYM_ALLOW_VALUES: 'PHONE:+91 80 1234 5678',
+      }),
+    );
+    expect([
+      [...(config.policy?.block ?? [])],
+      [...(config.policy?.allow ?? [])],
+      config.policy?.allowValues.get('PHONE')?.has('+918012345678'),
+    ]).toEqual([['AADHAAR'], ['IP'], true]);
+  });
+
+  it('either variable alone is enough', () => {
+    expect([
+      policy(withPolicy({ PSEUDONYM_POLICY: 'IP:allow' }))?.allowValues.size,
+      policy(withPolicy({ PSEUDONYM_ALLOW_VALUES: 'EMAIL:support@example.com' }))?.allow.size,
+    ]).toEqual([0, 0]);
+  });
+
+  it('summarises types and counts, never a value', () => {
+    const summary = policySummary(
+      withPolicy({
+        PSEUDONYM_POLICY: 'CARD:block,AADHAAR:block,IP:allow',
+        PSEUDONYM_ALLOW_VALUES:
+          'EMAIL:canary@example.com,EMAIL:CANARY@example.com,EMAIL:other@example.com,PHONE:+918012345678',
+      }),
+    );
+    expect(summary).toBe(
+      'blocked (refused, never sent): CARD, AADHAAR; allowed (sent as written): IP; ' +
+        'allowed values: EMAIL 2, PHONE 1',
+    );
+    expect([summary?.includes('canary'), summary?.includes('8012345678')]).toEqual([false, false]);
+  });
+
+  it('only redact listed, or an empty variable: no summary', () => {
+    expect([
+      policySummary(withPolicy({ PSEUDONYM_POLICY: 'EMAIL:redact' })),
+      policySummary(withPolicy({ PSEUDONYM_ALLOW_VALUES: '' })),
+    ]).toEqual([undefined, undefined]);
+  });
+});
+
+describe('allowValuesWarning (ADR-057 amendment)', () => {
+  const withValues = (values: string) =>
+    loadEnv({ PSEUDONYM_MODEL: 'qwen3:8b', PSEUDONYM_ALLOW_VALUES: values });
+
+  it('no allowed values, or every one could match: no warning', () => {
+    expect([
+      allowValuesWarning(env),
+      allowValuesWarning(withValues('EMAIL:support@example.com,PHONE:+91 80 1234 5678')),
+    ]).toEqual([undefined, undefined]);
+  });
+
+  it('names the types and how many never match, never a value', () => {
+    const warning = allowValuesWarning(
+      withValues(
+        'PHONE:12345,EMAIL:canary.example.com,EMAIL:support@example.com,PHONE:99999,EMAIL:nope',
+      ),
+    );
+    expect(warning).toBe(
+      'PSEUDONYM_ALLOW_VALUES has values never detected as the type they are listed under ' +
+        '(PHONE 2, EMAIL 2): they never match, and are redacted as usual',
+    );
+    expect([warning?.includes('12345'), warning?.includes('canary')]).toEqual([false, false]);
+  });
+});
+
+describe('metrics (ADR-058)', () => {
+  const TOKEN = 'gateway-token-0123456789abcdefghij';
+  const metricsEnv = (vars: Record<string, string>) =>
+    loadEnv({ PSEUDONYM_MODEL: 'qwen3:8b', PSEUDONYM_METRICS: 'true', ...vars });
+
+  it('reaches the server only when switched on', () => {
+    expect([
+      'metrics' in serverConfig(env),
+      serverConfig(metricsEnv({})).metrics,
+      'metrics' in serverConfig(metricsEnv({ PSEUDONYM_METRICS: 'false' })),
+    ]).toEqual([false, true, false]);
+  });
+
+  it('warns with metrics on, no token, off loopback, naming HOST', () => {
+    expect(metricsWarning(metricsEnv({ HOST: '0.0.0.0' }))).toBe(
+      'PSEUDONYM_METRICS=true and PSEUDONYM_GATEWAY_TOKEN is unset on HOST "0.0.0.0": ' +
+        'anyone who can reach the port can read the request counts per type at /metrics',
+    );
+  });
+
+  it('no warning with metrics off, with a token, or on loopback', () => {
+    expect([
+      metricsWarning(metricsEnv({ HOST: '0.0.0.0', PSEUDONYM_METRICS: 'false' })),
+      metricsWarning(metricsEnv({ HOST: '0.0.0.0', PSEUDONYM_GATEWAY_TOKEN: TOKEN })),
+      metricsWarning(metricsEnv({})),
+    ]).toEqual([undefined, undefined, undefined]);
   });
 });

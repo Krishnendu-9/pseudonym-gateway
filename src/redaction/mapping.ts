@@ -77,6 +77,18 @@ export class PlaceholderMapping {
   }
 
   /**
+   * How many placeholders each namespace was assigned (reservations do not
+   * count). Counts only, for metrics (ADR-058): never a value or a key.
+   */
+  countsByNamespace(): ReadonlyMap<PlaceholderNamespace, number> {
+    const counts = new Map<PlaceholderNamespace, number>();
+    for (const [namespace, state] of this.#namespaces) {
+      if (state.byIndex.size > 0) counts.set(namespace, state.byIndex.size);
+    }
+    return counts;
+  }
+
+  /**
    * Records that `index` in `namespace` is also a loose variant found in the
    * user's own text (ADR-002, ADR-013).
    */

@@ -92,3 +92,23 @@ describe('PlaceholderMapping: size', () => {
     expect(mapping.size).toBe(2);
   });
 });
+
+describe('PlaceholderMapping: countsByNamespace (ADR-058)', () => {
+  it('counts assigned placeholders per namespace, not repeats or reservations; none is absent', () => {
+    const mapping = new PlaceholderMapping();
+    expect(mapping.countsByNamespace()).toEqual(new Map());
+    mapping.reserve('PAN', 1);
+    mapping.getOrAssign('CARD', 'a', 'a');
+    mapping.getOrAssign('CARD', 'a', 'a');
+    mapping.getOrAssign('CARD', 'b', 'b');
+    mapping.getOrAssign('EMAIL', 'c', 'c');
+    mapping.getOrAssign('LITERAL', '[PAN_1]', '[PAN_1]');
+    expect(mapping.countsByNamespace()).toEqual(
+      new Map([
+        ['CARD', 2],
+        ['EMAIL', 1],
+        ['LITERAL', 1],
+      ]),
+    );
+  });
+});

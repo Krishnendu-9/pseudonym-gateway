@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isLoopbackHost, loadEnv, PROVIDER_BASE_URL_DEFAULTS } from '../../../src/config/env.js';
+import {
+  isLoopbackHost,
+  isLoopbackListenHost,
+  loadEnv,
+  PROVIDER_BASE_URL_DEFAULTS,
+} from '../../../src/config/env.js';
 
 const REQUIRED = { PSEUDONYM_MODEL: 'qwen3:8b' };
 
@@ -20,6 +25,7 @@ describe('loadEnv', () => {
       PSEUDONYM_MAX_STREAM_BYTES: 33_554_432,
       PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS: false,
       PSEUDONYM_PLACEHOLDER_INSTRUCTION: false,
+      PSEUDONYM_METRICS: false,
     });
   });
 
@@ -203,10 +209,15 @@ describe('loadEnv', () => {
     expect(() => loadEnv({})).toThrow('Invalid environment variables: PSEUDONYM_MODEL');
   });
 
+  it('accepts the highest TCP port, 65535 (65536 is rejected below)', () => {
+    expect(loadEnv({ ...REQUIRED, PORT: '65535' }).PORT).toBe(65535);
+  });
+
   it.each([
     ['NODE_ENV', 'staging'],
     ['PORT', 'not-a-number'],
     ['PORT', '-1'],
+    ['PORT', '65536'],
     ['PSEUDONYM_PROVIDER', 'openai'],
     ['PSEUDONYM_PROVIDER_BASE_URL', 'not a url'],
     ['PSEUDONYM_PROVIDER_BASE_URL', 'file:///etc/passwd'],
@@ -236,6 +247,158 @@ describe('loadEnv', () => {
       }),
     ).toThrow(
       'Invalid environment variables: PORT, PSEUDONYM_MODEL, PSEUDONYM_PROVIDER_BASE_URL, PSEUDONYM_PROVIDER_API_KEY',
+    );
+  });
+});
+
+describe('PSEUDONYM_GATEWAY_TOKEN (ADR-052)', () => {
+  const TOKEN_32 = 'abcdefghijklmnopqrstuvwxyz012345';
+
+  it('is unset by default', () => {
+    expect(loadEnv(REQUIRED).PSEUDONYM_GATEWAY_TOKEN).toBeUndefined();
+  });
+
+  it.each([
+    ['32 characters', TOKEN_32],
+    ['every b64token character', 'AZaz09-._~+/AZaz09-._~+/AZaz09-._~+/'],
+    ['padding at the end', `${TOKEN_32}==`],
+  ])('accepts %s', (_name, token) => {
+    expect(loadEnv({ ...REQUIRED, PSEUDONYM_GATEWAY_TOKEN: token }).PSEUDONYM_GATEWAY_TOKEN).toBe(
+      token,
+    );
+  });
+
+  it.each([
+    ['31 characters', TOKEN_32.slice(1)],
+    ['empty', ''],
+    ['a space', `${TOKEN_32} x`],
+    ['a non-ASCII letter', `${TOKEN_32}é`],
+    ['a quote', `${TOKEN_32}"`],
+    ['padding in the middle', `${TOKEN_32.slice(0, 16)}=${TOKEN_32.slice(16)}`],
+  ])('refuses %s, naming only the variable', (_name, token) => {
+    let message = '';
+    try {
+      loadEnv({ ...REQUIRED, PSEUDONYM_GATEWAY_TOKEN: token });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toBe('Invalid environment variables: PSEUDONYM_GATEWAY_TOKEN');
+  });
+});
+
+describe('isLoopbackListenHost (ADR-052)', () => {
+  /** The first address after 127/8: public, so built here, never typed (bug-log 77). */
+  const AFTER_LOOPBACK = [128, 0, 0, 1].join('.');
+
+  it.each(['127.0.0.1', '127.1.2.3', 'localhost', 'LOCALHOST', '::1'])('%s is loopback', (host) => {
+    expect(isLoopbackListenHost(host)).toBe(true);
+  });
+
+  it.each(['0.0.0.0', '::', '192.168.1.10', AFTER_LOOPBACK, 'example.test', '::ffff:127.0.0.1'])(
+    '%s is not',
+    (host) => {
+      expect(isLoopbackListenHost(host)).toBe(false);
+    },
+  );
+});
+
+describe('PSEUDONYM_POLICY and PSEUDONYM_ALLOW_VALUES (ADR-057)', () => {
+  it('unset: neither is in the parsed configuration', () => {
+    const env = loadEnv(REQUIRED);
+    expect([env.PSEUDONYM_POLICY, env.PSEUDONYM_ALLOW_VALUES]).toEqual([undefined, undefined]);
+  });
+
+  it('parses both', () => {
+    const env = loadEnv({
+      ...REQUIRED,
+      PSEUDONYM_POLICY: 'AADHAAR:block,IP:allow',
+      PSEUDONYM_ALLOW_VALUES: 'EMAIL:support@example.com',
+    });
+    expect([env.PSEUDONYM_POLICY, env.PSEUDONYM_ALLOW_VALUES]).toEqual([
+      new Map([
+        ['AADHAAR', 'block'],
+        ['IP', 'allow'],
+      ]),
+      [['EMAIL', 'support@example.com']],
+    ]);
+  });
+
+  it.each([
+    ['PSEUDONYM_POLICY', 'AADHAAR:refuse'],
+    ['PSEUDONYM_POLICY', 'IP:allow,IP:allow'],
+    ['PSEUDONYM_ALLOW_VALUES', 'MAIL:support@example.com'],
+    ['PSEUDONYM_ALLOW_VALUES', 'EMAIL:'],
+  ])('%s=%j refuses to start, naming the variable only', (name, value) => {
+    let message = '';
+    try {
+      loadEnv({ ...REQUIRED, [name]: value });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toBe(`Invalid environment variables: ${name}`);
+  });
+
+  it('never repeats an allowed value in the error', () => {
+    let message = '';
+    try {
+      loadEnv({ ...REQUIRED, PSEUDONYM_ALLOW_VALUES: 'EMAIL:canary@example.com,BAD' });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect([message.includes('canary'), message.length > 0]).toEqual([false, true]);
+  });
+
+  it.each([
+    ['PERSON blocked with names off', { PSEUDONYM_POLICY: 'PERSON:block' }, 'PSEUDONYM_POLICY'],
+    ['PERSON redacted with names off', { PSEUDONYM_POLICY: 'PERSON:redact' }, 'PSEUDONYM_POLICY'],
+    [
+      'PERSON allowed with names on (that is names off)',
+      { PSEUDONYM_POLICY: 'PERSON:allow', PSEUDONYM_NAMES: 'true' },
+      'PSEUDONYM_POLICY',
+    ],
+    [
+      'a PERSON value with names off',
+      { PSEUDONYM_ALLOW_VALUES: 'PERSON:Pseudonym Support' },
+      'PSEUDONYM_ALLOW_VALUES',
+    ],
+    [
+      'a PERSON value with names set to false',
+      { PSEUDONYM_ALLOW_VALUES: 'PERSON:Pseudonym Support', PSEUDONYM_NAMES: 'false' },
+      'PSEUDONYM_ALLOW_VALUES',
+    ],
+  ])('%s refuses to start', (_name, vars, variable) => {
+    expect(() => loadEnv({ ...REQUIRED, ...vars })).toThrow(
+      new RegExp(`^Invalid environment variables: ${variable}$`),
+    );
+  });
+
+  it.each([
+    ['PERSON blocked', { PSEUDONYM_POLICY: 'PERSON:block' }],
+    ['PERSON redacted', { PSEUDONYM_POLICY: 'PERSON:redact' }],
+    ['a PERSON value', { PSEUDONYM_ALLOW_VALUES: 'PERSON:Pseudonym Support' }],
+  ])('with names on, %s starts', (_name, vars) => {
+    expect(() => loadEnv({ ...REQUIRED, PSEUDONYM_NAMES: 'true', ...vars })).not.toThrow();
+  });
+
+  it('a wrong policy and another wrong variable are both named', () => {
+    expect(() => loadEnv({ ...REQUIRED, PORT: 'x', PSEUDONYM_POLICY: 'PERSON:block,BAD' })).toThrow(
+      /^Invalid environment variables: PORT, PSEUDONYM_POLICY$/,
+    );
+  });
+});
+
+describe('PSEUDONYM_METRICS (ADR-058)', () => {
+  it('true and false only, off by default', () => {
+    expect([
+      loadEnv(REQUIRED).PSEUDONYM_METRICS,
+      loadEnv({ ...REQUIRED, PSEUDONYM_METRICS: 'true' }).PSEUDONYM_METRICS,
+      loadEnv({ ...REQUIRED, PSEUDONYM_METRICS: 'false' }).PSEUDONYM_METRICS,
+    ]).toEqual([false, true, false]);
+  });
+
+  it.each(['1', 'yes', 'TRUE', ''])('%j refuses to start, naming the variable', (value) => {
+    expect(() => loadEnv({ ...REQUIRED, PSEUDONYM_METRICS: value })).toThrow(
+      /^Invalid environment variables: PSEUDONYM_METRICS$/,
     );
   });
 });

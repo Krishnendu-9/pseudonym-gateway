@@ -7,16 +7,21 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadEnv } from './config/env.js';
 import {
+  allowValuesWarning,
   baseUrlWarning,
   chatProvider,
+  clientTokenWarning,
+  metricsWarning,
   modelNameWarning,
   nameFinder,
   nameOptions,
+  policySummary,
   serverConfig,
 } from './config/wiring.js';
 import { safeErrorDetails } from './gateway/errors.js';
 import { buildServer } from './gateway/server.js';
 import { startupHardening } from './hardening.js';
+import { SHUTDOWN_DEADLINE_MS, shutdownHandler } from './shutdown.js';
 
 const readOptional = (path: string): string | undefined => {
   try {
@@ -77,6 +82,26 @@ if (modelWarning !== undefined) process.stderr.write(`provider warning: ${modelW
 const urlWarning = baseUrlWarning(env);
 if (urlWarning !== undefined) process.stderr.write(`provider warning: ${urlWarning}\n`);
 
+// No client token on an address others may reach (ADR-052): it starts, and
+// says so.
+const tokenWarning = clientTokenWarning(env);
+if (tokenWarning !== undefined) process.stderr.write(`client warning: ${tokenWarning}\n`);
+
+// A policy other than "redact everything" (ADR-057): which types it blocks
+// or allows, and how many values it allows. Never the values.
+const policyLine = policySummary(env);
+if (policyLine !== undefined) process.stderr.write(`policy: ${policyLine}\n`);
+
+// An allowed value the gateway would never read as its type (ADR-057
+// amendment): it starts, and says which types and how many. Never the values.
+const allowLine = allowValuesWarning(env);
+if (allowLine !== undefined) process.stderr.write(`policy warning: ${allowLine}\n`);
+
+// Metrics readable by anyone who reaches the port (ADR-058): it starts, and
+// says so.
+const metricsLine = metricsWarning(env);
+if (metricsLine !== undefined) process.stderr.write(`metrics warning: ${metricsLine}\n`);
+
 // Names on: the gateway starts only with a name list that matches its pinned
 // hash, model files that match theirs, and a model that loads in its worker
 // thread (ADR-036); any of them wrong refuses start-up. Names off never
@@ -100,5 +125,17 @@ const app = buildServer(
   { ...serverConfig(env), ...(names === undefined ? {} : { names }) },
   chatProvider(env),
 );
+
+// A stop drains requests in flight, for at most SHUTDOWN_DEADLINE_MS
+// (ADR-053). Installed before listening, so no request can arrive first.
+const onStopSignal = shutdownHandler({
+  close: () => app.close(),
+  closeIdle: () => app.server.closeIdleConnections(),
+  exit: (code) => process.exit(code),
+  log: (line) => process.stderr.write(`${line}\n`),
+  deadlineMs: SHUTDOWN_DEADLINE_MS,
+});
+process.on('SIGTERM', onStopSignal);
+process.on('SIGINT', onStopSignal);
 
 await app.listen({ host: env.HOST, port: env.PORT });

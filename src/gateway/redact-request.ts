@@ -13,22 +13,25 @@
 // provider receives: a value split across two parts cannot slip through
 // because each half looked harmless on its own. The separator is a space,
 // not a newline: spaces are number separators to the detectors, so a card
-// split at a group boundary (`4111 1111` + `1111 1111`) is one card again,
-// while a line break between groups is not detected at all (a known
-// detection gap, README; Phase 5).
+// split at a group boundary (`4111 1111` + `1111 1111`) is one card again.
+// A newline would also work since ADR-030 (numbers wrapped onto the next
+// line), but only under that ADR's narrower rules, so a space it stays.
 
 import type {
   ProviderChatRequest,
   ProviderMessage,
   SamplingOptions,
 } from '../providers/provider.js';
+import type { DetectionType } from '../detection/types.js';
 import type { PlaceholderMapping } from '../redaction/mapping.js';
+import { PolicyBlockedError, type RedactionPolicy } from '../redaction/policy.js';
 import {
   NameTextMismatchError,
   redactMessage,
   type NameSpans,
   type RedactedText,
 } from '../redaction/redact.js';
+import { RequestBlocked } from './errors.js';
 import { PLACEHOLDER_INSTRUCTION } from './instruction.js';
 import type { ChatMessage, ChatRequest } from './schema.js';
 
@@ -73,17 +76,35 @@ export interface RedactRequestOptions {
    * text, in the same order (ADR-037). Each must carry its own text.
    */
   readonly names?: readonly NameSpans[];
+  /** What each type gets (ADR-057). Absent: everything is redacted. */
+  readonly policy?: RedactionPolicy;
 }
 
+/**
+ * Throws RequestBlocked (422) when any text holds a type the policy blocks.
+ * Every text is still checked first, so the error names every blocked type
+ * in the request, not only the first message's. Nothing has been sent.
+ */
 export function redactRequest(
   request: ChatRequest,
   mapping: PlaceholderMapping,
   options: RedactRequestOptions,
 ): ProviderChatRequest {
   const texts = requestTexts(request);
-  const { names } = options;
+  const { names, policy } = options;
   if (names !== undefined && names.length !== texts.length) throw new NameTextMismatchError();
-  const redacted = texts.map((text, i) => redactMessage(text, mapping, names?.[i]));
+  const blocked: DetectionType[] = [];
+  const redacted: RedactedText[] = [];
+  for (const [i, text] of texts.entries()) {
+    try {
+      redacted.push(redactMessage(text, mapping, names?.[i], policy));
+    } catch (error) {
+      if (!(error instanceof PolicyBlockedError)) throw error;
+      blocked.push(...error.types);
+    }
+  }
+  // Deduplicated and in DETECTION_TYPES order by PolicyBlockedError.
+  if (blocked.length > 0) throw new RequestBlocked(new PolicyBlockedError(blocked).types);
 
   const messages: ProviderMessage[] = request.messages.map((message, i) => ({
     role: message.role,

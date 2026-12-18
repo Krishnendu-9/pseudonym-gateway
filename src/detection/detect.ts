@@ -43,6 +43,10 @@ const DETECTORS: readonly ((text: string) => Iterable<Candidate>)[] = [
 // Types whose pattern alone is enough evidence (ADR-010).
 const PATTERN_ONLY: ReadonlySet<DetectionType> = new Set(['EMAIL']);
 
+const NOTHING_ALLOWED: ReadonlySet<DetectionType> = new Set();
+
+const LETTER = /\p{L}/u;
+
 /**
  * Finds personal values in `original`. Spans index into `original`, in text
  * order. `names` are person names the name finder found in `original`, in
@@ -50,14 +54,25 @@ const PATTERN_ONLY: ReadonlySet<DetectionType> = new Set(['EMAIL']);
  * toNormalised, widened to the whole token it is part of, and resolved
  * with everything else, as PERSON. A name that covers only invisible
  * characters has nothing to hide and is dropped.
+ *
+ * `allow` lists types the operator's policy sends as written (ADR-057).
+ * What would have been detected as one of them is not reported, and the
+ * safety net leaves its text alone, but it takes no part in overlap
+ * resolution: any other type's detection over it still wins. `NUMBER`
+ * there turns the safety net off. Never `PERSON`: names off does that.
  */
-export function detect(original: string, names?: readonly Span[]): Detection[] {
+export function detect(
+  original: string,
+  names?: readonly Span[],
+  allow: ReadonlySet<DetectionType> = NOTHING_ALLOWED,
+): Detection[] {
   const normalised = normalise(original);
   const text = normalised.text;
   const runs = digitRuns(text);
 
   const accepted: Detection[] = [];
   const kept: Candidate[] = [];
+  const allowed: Detection[] = [];
   for (const detector of DETECTORS) {
     for (const candidate of detector(text)) {
       if (candidate.keep) {
@@ -66,7 +81,7 @@ export function detect(original: string, names?: readonly Span[]): Detection[] {
       }
       const context = candidate.context ?? hasContext(text, candidate, candidate.type);
       if (candidate.validated || context || PATTERN_ONLY.has(candidate.type)) {
-        accepted.push({ ...candidate, context });
+        (allow.has(candidate.type) ? allowed : accepted).push({ ...candidate, context });
       }
     }
   }
@@ -108,10 +123,26 @@ export function detect(original: string, names?: readonly Span[]): Detection[] {
   // detection that is exactly one of them is dropped (a netmask read as a
   // phone number), and one that no detection touches is kept from the
   // safety net. Anything reaching past the address stays redacted.
+  //
+  // Allowed values (ADR-057) never drop a detection with their exact span:
+  // some IPv4 addresses are also valid mobile numbers, digit for digit, and
+  // allowing IP addresses must not send phone numbers (bug-log 82). Only
+  // those written in digits and separators alone (a
+  // phone number, a card, an IPv4 address) are kept from the safety net,
+  // since their digits are the value. One with a letter in it (an email
+  // address, a UPI ID) is not: a long number inside it is still the safety
+  // net's, and the Aadhaar detector does not look inside an address
+  // (bug-log 80).
   const keptSpans = new Set(kept.map(spanKey));
   const final = widened.filter((d) => !keptSpans.has(spanKey(d)));
-  const claimed = resolveOverlaps([...final, ...kept.filter((k) => !overlapsAny(final, k))]);
-  const numbers = unclaimedNumbers(text, claimed).map((d) => ({ ...d, context: false }));
+  const allNumber = allowed.filter((a) => !LETTER.test(text.slice(a.start, a.end)));
+  const claimed = resolveOverlaps([
+    ...final,
+    ...[...kept, ...allNumber].filter((k) => !overlapsAny(final, k)),
+  ]);
+  const numbers = allow.has('NUMBER')
+    ? []
+    : unclaimedNumbers(text, claimed).map((d) => ({ ...d, context: false }));
   const mapped = [...final, ...numbers].map((d) => ({ ...d, ...normalised.toOriginal(d) }));
   return resolveRounded(mapped);
 }

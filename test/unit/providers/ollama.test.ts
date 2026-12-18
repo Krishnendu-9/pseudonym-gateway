@@ -1026,3 +1026,34 @@ describe('the default stream cap (ADR-020)', () => {
     expect([events, error.failure]).toEqual([[], 'too_large']);
   });
 });
+
+// ADR-051: a provider that answers with a redirect is a failure. The body is
+// never sent on to where it points, for either call: the target, a second
+// mock, must receive nothing.
+describe('createOllamaProvider: a redirect is never followed (ADR-051)', () => {
+  let target: MockProvider;
+  let redirectStatus = 307;
+  beforeEach(async () => {
+    target = await startMockProvider();
+    mock.respondWith((_req, res) => {
+      res.writeHead(redirectStatus, { location: `${target.baseUrl}/chat/completions` });
+      res.end();
+    });
+  });
+  afterEach(async () => {
+    await target.close();
+  });
+
+  it.each([301, 302, 303, 307, 308])('status %i → unavailable, for both calls', async (status) => {
+    redirectStatus = status;
+    const complete = await failure(provider().complete(REQUEST, new AbortController().signal));
+    const stream = await failure(
+      provider().stream(REQUEST, new AbortController().signal, { includeUsage: false }),
+    );
+    expect([complete.failure, stream.failure, target.requests.length]).toEqual([
+      'unavailable',
+      'unavailable',
+      0,
+    ]);
+  });
+});

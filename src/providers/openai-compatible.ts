@@ -373,6 +373,10 @@ export function createOpenAICompatibleProvider(
       },
       body,
       signal,
+      // Only the configured address ever gets the request (ADR-051): a
+      // redirect rejects, and is named `unavailable` like any other failure
+      // to reach the provider. Nothing of it (status, Location) is kept.
+      redirect: 'error',
     });
     if (!response.ok) {
       // The body can echo the prompt: never read it into anything we keep.

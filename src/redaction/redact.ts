@@ -38,6 +38,7 @@ import { DETECTION_TYPES, type DetectionType } from '../detection/types.js';
 import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
 import { PlaceholderMapping } from './mapping.js';
 import type { PlaceholderNamespace } from './placeholder.js';
+import { DEFAULT_POLICY, PolicyBlockedError, type RedactionPolicy } from './policy.js';
 import { BARE_SPACE_NAMESPACES, barePattern, bracketPattern } from './variants.js';
 
 const ALL_NAMESPACES: readonly PlaceholderNamespace[] = [...DETECTION_TYPES, 'LITERAL'];
@@ -73,8 +74,9 @@ const overlapsAny = (spans: readonly Span[], start: number, end: number): boolea
 // request still gets one placeholder. UPI IDs, like emails, ignore case:
 // payment apps treat <NAME>@OKAXIS and <name>@okaxis as one ID; so do PANs,
 // IFSCs, passport and voter ID numbers, which are defined in capitals.
-// `surface` is a detection's original-text slice.
-function valueKey(type: DetectionType, surface: string): string {
+// `surface` is a detection's original-text slice. Allowed values (ADR-057)
+// are keyed by this too, so they match however they are written.
+export function valueKey(type: DetectionType, surface: string): string {
   const normalised = normalise(surface).text;
   switch (type) {
     case 'AADHAAR':
@@ -113,6 +115,47 @@ function valueKey(type: DetectionType, surface: string): string {
       return parsed ? parsed.number : normalised;
     }
   }
+}
+
+// Text that names a type, put before a value that some forms of the type
+// need a keyword for (ADR-010, ADR-031): a value that fails its checks, and
+// the keyword-only types. For SECRET, an assignment, which is always taken
+// (secret.ts). Each keyword is one context.ts lists for its type. EMAIL and
+// NUMBER need none; PERSON is never probed (see readsAs).
+const PROBE_PREFIX: Readonly<Record<DetectionType, string>> = {
+  IP: 'IP ',
+  AADHAAR: 'Aadhaar ',
+  CARD: 'card ',
+  PAN: 'PAN ',
+  IFSC: 'IFSC ',
+  VOTER: 'voter ',
+  PASSPORT: 'passport ',
+  DOB: 'born ',
+  PHONE: 'phone ',
+  UPI: 'UPI ',
+  EMAIL: '',
+  SECRET: 'password=',
+  PERSON: '',
+  NUMBER: '',
+};
+
+/**
+ * Whether `value`, written on its own or right after a keyword for `type`,
+ * is detected as exactly one `type` value covering all of it: what an
+ * allowed value must be to ever match (ADR-057 amendment). False means it
+ * never will: it is not that type as the gateway reads it, or it is a
+ * different type. True does not mean every use matches: one that needs a
+ * keyword matches only where a keyword is near. PERSON is always true:
+ * names come from the name model, which is not loaded for this.
+ */
+export function readsAs(type: DetectionType, value: string): boolean {
+  if (type === 'PERSON') return true;
+  return ['', PROBE_PREFIX[type]].some((prefix) => {
+    const text = prefix + value;
+    return detect(text).some(
+      (d) => d.type === type && d.start === prefix.length && d.end === text.length,
+    );
+  });
 }
 
 // Loose variants overlapping a literal span are not "left as ordinary
@@ -203,11 +246,18 @@ function outsideLiterals(text: string, names: readonly Span[], literals: readonl
 /**
  * Redacts one message's text, assigning placeholders from (and into)
  * `mapping`. `names`, when given, must have been found in this exact text.
+ *
+ * `policy` (ADR-057): allowed types are left to detect(); an allowed value
+ * is a final detection whose type and value key match one, left as written.
+ * Then, if any detection left is of a blocked type, PolicyBlockedError is
+ * thrown before anything is assigned. Allowed values are checked first, so
+ * a blocked type can still have allowed values.
  */
 export function redactMessage(
   text: string,
   mapping: PlaceholderMapping,
   names?: NameSpans,
+  policy: RedactionPolicy = DEFAULT_POLICY,
 ): RedactedText {
   if (names !== undefined && names.text !== text) throw new NameTextMismatchError();
   const literalSpans: ReplacementSpan[] = [...text.matchAll(LITERAL_PATTERN)].map((match) => ({
@@ -221,7 +271,7 @@ export function redactMessage(
   reserveLooseVariants(text, literalSpans, mapping);
 
   const nameSpans = names && outsideLiterals(text, names.spans, literalSpans);
-  const detectionSpans: ReplacementSpan[] = detect(text, nameSpans)
+  const detected = detect(text, nameSpans, policy.allow)
     .flatMap((d) => {
       if (!overlapsAny(literalSpans, d.start, d.end)) return [d];
       // Cut around the literal, never dropped: what lies outside it is
@@ -230,8 +280,17 @@ export function redactMessage(
     })
     .map((d) => {
       const value = text.slice(d.start, d.end);
-      return { start: d.start, end: d.end, namespace: d.type, key: valueKey(d.type, value), value };
-    });
+      return { start: d.start, end: d.end, type: d.type, key: valueKey(d.type, value), value };
+    })
+    .filter((d) => policy.allowValues.get(d.type)?.has(d.key) !== true);
+
+  const blocked = detected.filter((d) => policy.block.has(d.type));
+  if (blocked.length > 0) throw new PolicyBlockedError(blocked.map((d) => d.type));
+
+  const detectionSpans: ReplacementSpan[] = detected.map(({ type, ...span }) => ({
+    ...span,
+    namespace: type,
+  }));
 
   const spans = [...literalSpans, ...detectionSpans].sort((a, b) => a.start - b.start);
 

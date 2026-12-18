@@ -54,10 +54,18 @@ const UP_TO_NAMES = [
 const REDACTION = [
   '',
   '    const mapping = new PlaceholderMapping();',
-  '    const outbound = redactRequest(chat, mapping, {',
-  '      placeholderInstruction: config.placeholderInstruction,',
-  '      ...(names === undefined ? {} : { names }),',
-  '    });',
+  // The policy's comment and line added with ADR-057, the metrics with
+  // ADR-058 (both 2026-12-01).
+  '    // A blocked type refuses the request here (422), before the provider.',
+  '    // With metrics on, its time and any block are recorded (ADR-058).',
+  '    const outbound = measureRedaction(metrics, () =>',
+  '      redactRequest(chat, mapping, {',
+  '        placeholderInstruction: config.placeholderInstruction,',
+  '        ...(names === undefined ? {} : { names }),',
+  '        ...(config.policy === undefined ? {} : { policy: config.policy }),',
+  '      }),',
+  '    );',
+  '    metrics?.redacted(mapping.countsByNamespace());',
 ];
 
 export const MUTATIONS: readonly Mutation[] = [

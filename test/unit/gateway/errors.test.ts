@@ -8,6 +8,7 @@ import {
   isProviderRejection,
   NameDetectionUnavailable,
   PROVIDER_RETRY_AFTER_SECONDS,
+  RequestBlocked,
   safeErrorDetails,
   toGatewayError,
   type ErrorBody,
@@ -294,5 +295,32 @@ describe('safeErrorDetails', () => {
   it('a thrown non-Error: only its type', () => {
     expect(safeErrorDetails('canary@example.com')).toEqual({ name: 'string' });
     expect(safeErrorDetails(undefined)).toEqual({ name: 'undefined' });
+  });
+});
+
+describe('RequestBlocked (ADR-057)', () => {
+  it("is a 422 blocked_by_policy naming the types, in OpenAI's shape", () => {
+    const error = new RequestBlocked(['AADHAAR', 'CARD']);
+    expect([error.statusCode, toGatewayError(error, LIMIT), error.body()]).toEqual([
+      422,
+      error,
+      {
+        error: {
+          message:
+            'the request contains values of a type this gateway does not send: AADHAAR, CARD',
+          type: 'invalid_request_error',
+          param: null,
+          code: 'blocked_by_policy',
+        },
+      },
+    ]);
+  });
+
+  it('logs its name, code and the blocked types, nothing else', () => {
+    expect(safeErrorDetails(new RequestBlocked(['IP']))).toEqual({
+      name: 'RequestBlocked',
+      code: 'blocked_by_policy',
+      blocked: ['IP'],
+    });
   });
 });

@@ -7,6 +7,7 @@
 // because a lower layer may have put input into it (V8's JSON.parse quotes
 // its input: `Unexpected token 'c', "{"a": c…" is not valid JSON`).
 
+import type { DetectionType } from '../detection/types.js';
 import { PlaceholderLimitError } from '../redaction/placeholder.js';
 import { ProviderError } from '../providers/provider.js';
 
@@ -89,6 +90,26 @@ export class NameDetectionUnavailable extends GatewayError {
     super(503, 'name_detection_unavailable', 'name detection is unavailable');
     this.name = 'NameDetectionUnavailable';
     this.reason = reason;
+  }
+}
+
+/**
+ * The request held a value of a type the policy blocks, so nothing was sent
+ * (ADR-057). The message names the types found, taken from the gateway's
+ * own list (DETECTION_TYPES), in its order: never a value, a message index
+ * or an offset.
+ */
+export class RequestBlocked extends GatewayError {
+  readonly types: readonly DetectionType[];
+
+  constructor(types: readonly DetectionType[]) {
+    super(
+      422,
+      'blocked_by_policy',
+      `the request contains values of a type this gateway does not send: ${types.join(', ')}`,
+    );
+    this.name = 'RequestBlocked';
+    this.types = types;
   }
 }
 
@@ -251,8 +272,9 @@ function stackFrames(error: Error): string[] {
 
 /**
  * What may be logged about an error: its name, a known code, the provider
- * failure kind and status, why names were unavailable, and for unexpected
- * errors the stack frames without the message.
+ * failure kind and status, why names were unavailable, which types a
+ * policy blocked, and for unexpected errors the stack frames without the
+ * message.
  */
 export function safeErrorDetails(error: unknown): Record<string, unknown> {
   if (!(error instanceof Error)) return { name: typeof error };
@@ -261,6 +283,7 @@ export function safeErrorDetails(error: unknown): Record<string, unknown> {
   if (typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code)) details.code = code;
   if (error instanceof GatewayError) details.code = error.code;
   if (error instanceof NameDetectionUnavailable) details.reason = error.reason;
+  if (error instanceof RequestBlocked) details.blocked = error.types;
   if (error instanceof NameStartupError && error.file !== undefined) details.file = error.file;
   if (error instanceof ProviderError) {
     details.failure = error.failure;

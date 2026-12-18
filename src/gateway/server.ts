@@ -1,13 +1,15 @@
 // The HTTP server: one endpoint, POST /v1/chat/completions, in OpenAI's
 // format, streaming (server-sent events) or not.
 //
-// A request's life: Fastify parses the JSON body (application/json only,
+// A request's life: with a gateway token set, the token is checked before
+// anything else, the body included (ADR-052) -> Fastify parses the JSON body (application/json only,
 // capped at the body limit) -> parseChatRequest() applies the allowlist ->
 // the model is checked, then any field the provider was measured refusing
 // (option 3, refusals.ts) -> with names on, the name finder finds person names in every piece of
 // client text, or the request is refused (ADR-037) ->
 // one PlaceholderMapping is created -> redactRequest() redacts every piece of
-// client text into it -> the provider answers in placeholders -> restoration
+// client text into it, or refuses the request when the policy blocks a type
+// it found (ADR-057) -> the provider answers in placeholders -> restoration
 // puts real values back into the answer -> the response is built field by
 // field. The mapping is referenced only from the handler's scope (and, when
 // streaming, from the stream's restorer), so it is unreachable once the
@@ -24,13 +26,20 @@
 // becomes an `error` event at the end of the stream (stream.ts).
 
 import { Readable } from 'node:stream';
-import Fastify, { type FastifyBaseLogger, type FastifyInstance } from 'fastify';
+import Fastify, {
+  type FastifyBaseLogger,
+  type FastifyInstance,
+  type FastifyRequest,
+} from 'fastify';
 import type { ModelRefusals } from '../providers/openai-compatible.js';
 import type { ChatProvider, DroppedExtras, UsageCount } from '../providers/provider.js';
 import { PlaceholderMapping } from '../redaction/mapping.js';
+import type { RedactionPolicy } from '../redaction/policy.js';
 import { restore, StreamRestorer } from '../redaction/restore.js';
+import { bearerCheck, invalidToken } from './client-token.js';
 import { GatewayError, isProviderRejection, safeErrorDetails, toGatewayError } from './errors.js';
 import { loggerOptions, type LogStream } from './logging.js';
+import { measureRedaction, Metrics, METRICS_CONTENT_TYPE, streamOutcome } from './metrics.js';
 import type { NameSpans } from '../redaction/redact.js';
 import { redactRequest, requestTexts } from './redact-request.js';
 import { refusedParameter } from './refusals.js';
@@ -58,6 +67,11 @@ export interface ServerConfig {
    * 16, option 3). Absent: nothing is refused before sending.
    */
   readonly refusals?: ModelRefusals;
+  /**
+   * Set: every chat request must carry `Authorization: Bearer <this>`, or it
+   * gets a 401 before its body is read (ADR-052). Absent: no check.
+   */
+  readonly gatewayToken?: string;
   readonly bodyLimit: number;
   readonly restoreInUnsafeRegions: boolean;
   readonly placeholderInstruction: boolean;
@@ -66,6 +80,13 @@ export interface ServerConfig {
    * names cannot be found is refused (ADR-036). Absent: no name step at all.
    */
   readonly names?: NameFinder;
+  /**
+   * What each detected type gets: redacted, blocked (422, nothing sent) or
+   * allowed (ADR-057). Absent: everything is redacted.
+   */
+  readonly policy?: RedactionPolicy;
+  /** True: GET /metrics, counts and timings only (ADR-058). Absent: no route, no hook. */
+  readonly metrics?: boolean;
   readonly logLevel: string;
   /** Where log lines go; stdout when omitted. Tests capture them here. */
   readonly logStream?: LogStream;
@@ -74,8 +95,8 @@ export interface ServerConfig {
 /**
  * One `info` line per answer that carried `extra_content` (ADR-041 section
  * 15, decision 3): how many, and each thought signature's length, nothing
- * else. There is no metrics surface, so the count is the number of these
- * lines; the content itself was dropped by the adapter.
+ * else. The metrics (ADR-058) do not count these, so the count is the
+ * number of these lines; the content itself was dropped by the adapter.
  */
 function logDropped(log: FastifyBaseLogger, dropped: DroppedExtras | undefined): void {
   if (dropped === undefined || dropped.extraContent === 0) return;
@@ -105,12 +126,22 @@ function logUsageDecreased(
   }
 }
 
-/** Yields `events`, then runs `done` however the stream ends. */
-async function* thenRun(events: AsyncGenerator<string>, done: () => void): AsyncGenerator<string> {
+const CHAT_PATH = '/v1/chat/completions';
+
+/**
+ * Yields `events`, then runs `done` however the stream ends, with whether
+ * every event was taken (false when the consumer stopped early).
+ */
+async function* thenRun(
+  events: AsyncGenerator<string>,
+  done: (finished: boolean) => void,
+): AsyncGenerator<string> {
+  let finished = false;
   try {
     yield* events;
+    finished = true;
   } finally {
-    done();
+    done(finished);
   }
 }
 
@@ -149,8 +180,37 @@ export function buildServer(config: ServerConfig, provider: ChatProvider): Fasti
       : reply.code(503).send({ status: 'unhealthy' }),
   );
 
-  app.post('/v1/chat/completions', async (request, reply) => {
+  // onRequest runs before the body is read: a request without the token is
+  // refused whatever it carries, and nothing of it is parsed (ADR-052).
+  const authorized =
+    config.gatewayToken === undefined ? undefined : bearerCheck(config.gatewayToken);
+  const onRequest = async (request: FastifyRequest): Promise<void> => {
+    if (authorized !== undefined && !authorized(request.headers.authorization)) {
+      throw invalidToken();
+    }
+  };
+
+  // Metrics (ADR-058): only when asked for. The route takes the same token
+  // check as chat; the hook counts chat requests only, once each has been
+  // answered in full (a client that leaves mid-answer is not counted).
+  const metrics = config.metrics === true ? new Metrics() : undefined;
+  const streamed = new WeakMap<FastifyRequest, boolean>();
+  if (metrics !== undefined) {
+    app.addHook('onClose', async () => metrics.close());
+    app.addHook('onResponse', async (request, reply) => {
+      if (request.routeOptions.url !== CHAT_PATH) return;
+      const stream = streamed.get(request);
+      const label = stream === undefined ? 'unknown' : stream ? 'true' : 'false';
+      metrics.request(reply.statusCode, label, reply.elapsedTime / 1000);
+    });
+    app.get('/metrics', { onRequest }, (_request, reply) =>
+      reply.header('content-type', METRICS_CONTENT_TYPE).send(metrics.render()),
+    );
+  }
+
+  app.post('/v1/chat/completions', { onRequest }, async (request, reply) => {
     const chat = parseChatRequest(request.body);
+    streamed.set(request, chat.stream === true);
     if (chat.model !== config.model) {
       throw new GatewayError(
         400,
@@ -175,21 +235,31 @@ export function buildServer(config: ServerConfig, provider: ChatProvider): Fasti
     const names = config.names && (await config.names.find(requestTexts(chat), controller.signal));
 
     const mapping = new PlaceholderMapping();
-    const outbound = redactRequest(chat, mapping, {
-      placeholderInstruction: config.placeholderInstruction,
-      ...(names === undefined ? {} : { names }),
-    });
+    // A blocked type refuses the request here (422), before the provider.
+    // With metrics on, its time and any block are recorded (ADR-058).
+    const outbound = measureRedaction(metrics, () =>
+      redactRequest(chat, mapping, {
+        placeholderInstruction: config.placeholderInstruction,
+        ...(names === undefined ? {} : { names }),
+        ...(config.policy === undefined ? {} : { policy: config.policy }),
+      }),
+    );
+    metrics?.redacted(mapping.countsByNamespace());
     const restoreOptions = { restoreInUnsafeRegions: config.restoreInUnsafeRegions };
 
     if (chat.stream === true) {
       const includeUsage = chat.stream_options?.include_usage === true;
       const stream = await provider.stream(outbound, controller.signal, { includeUsage });
+      // Whether an `error` event ended the stream, for its outcome (ADR-058
+      // amendment): the status, 200, went out before it could fail.
+      let failed = false;
       const events = sseEvents(stream, {
         model: config.model,
         includeUsage,
         restorer: new StreamRestorer(mapping, restoreOptions),
         refusalRestorer: new StreamRestorer(mapping, restoreOptions),
         onError: (error) => {
+          failed = true;
           const safe = toGatewayError(error, config.bodyLimit);
           const details = { error: safeErrorDetails(error), code: safe.code };
           if (controller.signal.aborted) request.log.info(details, 'stream ended: client left');
@@ -202,9 +272,10 @@ export function buildServer(config: ServerConfig, provider: ChatProvider): Fasti
         .header('cache-control', 'no-cache')
         .send(
           Readable.from(
-            thenRun(events, () => {
+            thenRun(events, (finished) => {
               logDropped(request.log, stream.dropped?.());
               logUsageDecreased(request.log, config.providerName, stream.usageDecreased?.());
+              metrics?.streamEnded(streamOutcome(finished, controller.signal.aborted, failed));
             }),
           ),
         );

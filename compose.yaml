@@ -7,9 +7,10 @@ services:
   pseudonym:
     build: .
     image: pseudonym-gateway:local
-    # Docker's init runs as PID 1 and passes signals on. Node as PID 1 would
-    # ignore SIGTERM (it has no handler for it), so a stop would wait 10 s
-    # and then kill it.
+    # Docker's init runs as PID 1, passes signals on and reaps child
+    # processes. A stop's SIGTERM reaches the gateway's own handler, which
+    # lets requests in flight finish for at most 8 s, inside Docker's 10 s
+    # (ADR-053).
     init: true
     # The start-up guard refuses to start with any core dump limit above
     # zero (ADR-016).

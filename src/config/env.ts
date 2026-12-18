@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseAllowValues, parsePolicy } from '../redaction/policy.js';
 
 const PROVIDERS = ['ollama', 'gemini'] as const;
 type Provider = (typeof PROVIDERS)[number];
@@ -33,6 +34,22 @@ export function isLoopbackHost(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(hostname);
 }
 
+/**
+ * What PSEUDONYM_GATEWAY_TOKEN may be (ADR-052): RFC 6750's `b64token`, at
+ * least 32 characters (`openssl rand -hex 16` gives 32, 128 bits).
+ */
+export const GATEWAY_TOKEN_PATTERN = /^[A-Za-z0-9._~+/-]{32,}=*$/;
+
+/**
+ * Whether HOST, the address the gateway listens on, is this machine only
+ * (ADR-052): `localhost`, an IPv4 address in 127.0.0.0/8, or `::1`. Anything
+ * else (`0.0.0.0`, a LAN address, a name) may be reachable from elsewhere.
+ */
+export function isLoopbackListenHost(host: string): boolean {
+  const lower = host.toLowerCase();
+  return isLoopbackHost(lower === '::1' ? '[::1]' : lower);
+}
+
 /** A plain-HTTP URL to anywhere but this machine. Anything else, unparsable included, is not. */
 function crossesNetworkInClear(url: unknown): boolean {
   if (typeof url !== 'string' || !URL.canParse(url)) return false;
@@ -46,6 +63,22 @@ const booleanFlag = (fallback: 'true' | 'false') =>
     .enum(['true', 'false'])
     .default(fallback)
     .transform((value) => value === 'true');
+
+// A variable parsed by `parse`, which returns undefined for text it refuses.
+// The issue carries no value; loadEnv reports the variable's name only.
+const parsedBy = <T>(parse: (spec: string) => T | undefined) =>
+  z
+    .string()
+    .optional()
+    .transform((spec, ctx) => {
+      if (spec === undefined) return undefined;
+      const parsed = parse(spec);
+      if (parsed === undefined) {
+        ctx.addIssue({ code: 'custom', message: 'invalid' });
+        return z.NEVER;
+      }
+      return parsed;
+    });
 
 const envSchema = z
   .object({
@@ -62,7 +95,8 @@ const envSchema = z
     // for. The Docker image sets 0.0.0.0, so this protects nothing there; the
     // network in front of the container does that (ADR-046).
     HOST: z.string().min(1).default('127.0.0.1'),
-    PORT: z.coerce.number().int().positive().default(3000),
+    // The TCP range: a port above it would pass here and fail at listen().
+    PORT: z.coerce.number().int().positive().max(65_535).default(3000),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 
     PSEUDONYM_PROVIDER: z.enum(PROVIDERS).default('ollama'),
@@ -75,6 +109,12 @@ const envSchema = z
     // Required for gemini (below); a local Ollama ignores it. While it is
     // set, a plain-HTTP base URL must be loopback (below).
     PSEUDONYM_PROVIDER_API_KEY: z.string().min(1).optional(),
+    // The client side's credential (ADR-052). Unset: the chat endpoint
+    // serves anyone who reaches the port, as before. Set: every chat request
+    // must send `Authorization: Bearer <token>`. A token that is too short or
+    // will not fit in a header refuses to start; the error names the
+    // variable, never the value.
+    PSEUDONYM_GATEWAY_TOKEN: z.string().regex(GATEWAY_TOKEN_PATTERN).optional(),
     // Local models on a CPU can take minutes for a long answer. Streaming
     // applies it to every wait instead: the headers, then each next piece.
     PSEUDONYM_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
@@ -116,7 +156,35 @@ const envSchema = z
     // wiring.ts, which only names on reaches.
     PSEUDONYM_NAMES_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
     PSEUDONYM_NAMES_MAX_QUEUE: z.coerce.number().int().nonnegative().optional(),
+    // What each detected type gets (ADR-057): `TYPE:redact|block|allow`,
+    // comma-separated; a type not listed is redacted. Then single values
+    // sent as written, `TYPE:value`, comma-separated. Both strict: anything
+    // but exactly that refuses to start (policy.ts).
+    PSEUDONYM_POLICY: parsedBy(parsePolicy),
+    PSEUDONYM_ALLOW_VALUES: parsedBy(parseAllowValues),
+    // GET /metrics, counts and timings only (ADR-058). Off: counts per type
+    // are a weak side channel on a quiet gateway, so they are asked for.
+    PSEUDONYM_METRICS: booleanFlag('false'),
   })
+  // PERSON exists only with names on (ADR-037), and allowing it is names off
+  // (ADR-057): either would be a setting that silently does nothing, so it
+  // refuses to start. Like the checks below, they run even when another
+  // variable is wrong, and check each field's type before reading it.
+  .refine(
+    (env) => {
+      const person =
+        env.PSEUDONYM_POLICY instanceof Map ? env.PSEUDONYM_POLICY.get('PERSON') : undefined;
+      return person === undefined || (env.PSEUDONYM_NAMES === 'true' && person !== 'allow');
+    },
+    { path: ['PSEUDONYM_POLICY'], when: () => true },
+  )
+  .refine(
+    (env) =>
+      env.PSEUDONYM_NAMES === 'true' ||
+      !Array.isArray(env.PSEUDONYM_ALLOW_VALUES) ||
+      !env.PSEUDONYM_ALLOW_VALUES.some(([type]) => type === 'PERSON'),
+    { path: ['PSEUDONYM_ALLOW_VALUES'], when: () => true },
+  )
   // A hosted provider without a key would fail on every request; refuse to
   // start instead (ADR-041 section 16, decision A). The issue names the
   // variable only, like every other. `when` runs the check even when another
