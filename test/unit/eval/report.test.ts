@@ -5,14 +5,14 @@ import {
   echoColumns,
   echoTable,
   overRedactionTable,
-  README_END,
-  README_START,
-  readmeBlock,
+  RESULTS_END,
+  RESULTS_START,
+  resultsBlock,
   scoreTable,
   sentTable,
   shapeTable,
   sumEcho,
-  withReadmeBlock,
+  withResultsBlock,
 } from '../../../eval/report.js';
 import type { EchoScore } from '../../../eval/echo.js';
 import { HELD_BACK_RULES } from '../../../src/redaction/restore.js';
@@ -143,13 +143,13 @@ describe('overRedactionTable', () => {
   });
 });
 
-describe('readmeBlock', () => {
+describe('resultsBlock', () => {
   const input = { measuredOn: '2026-09-30', generated: { ...SCORE, seed: 42 }, heldOut: null };
 
   it('says when and how it was measured, on how much, and that one author wrote both', () => {
-    const block = readmeBlock(input);
-    expect(block.startsWith(`${README_START}\n`)).toBe(true);
-    expect(block.endsWith(`\n${README_END}`)).toBe(true);
+    const block = resultsBlock(input);
+    expect(block.startsWith(`${RESULTS_START}\n`)).toBe(true);
+    expect(block.endsWith(`\n${RESULTS_END}`)).toBe(true);
     expect(block).toContain('_Measured on 2026-09-30 (UTC date) by `npm run eval`.');
     expect(block).toContain(
       '**Generated dataset, main cases** (seed 42; 6 messages in 5 cases, 12 labelled personal values). Its generator and the detectors share an author',
@@ -158,12 +158,12 @@ describe('readmeBlock', () => {
   });
 
   it('says plainly when the held-out set has not been measured', () => {
-    expect(readmeBlock(input)).toContain('**Held-out adversarial dataset:** not measured yet.');
+    expect(resultsBlock(input)).toContain('**Held-out adversarial dataset:** not measured yet.');
   });
 
   it('shows the held-out table once there is one', () => {
     const heldOut = dataset({ PAN: { values: 2, redacted: 1, typed: 1, missed: 1 } });
-    const block = readmeBlock({ ...input, heldOut });
+    const block = resultsBlock({ ...input, heldOut });
     expect(block).toContain(
       '**Held-out adversarial dataset** (drafted with AI assistance in a separate session that did not write the detectors, then reviewed by the author; never run against the detectors before it was committed, and never used for tuning; 6 messages in 5 cases, 2 labelled personal values).',
     );
@@ -175,7 +175,7 @@ describe('readmeBlock', () => {
 
   it('is already in Prettier’s format, with and without the held-out table', async () => {
     for (const heldOut of [null, dataset({ PAN: { values: 2, redacted: 2, typed: 2 } })]) {
-      const markdown = `# Title\n\n${readmeBlock({ ...input, heldOut })}\n\nAfter.\n`;
+      const markdown = `# Title\n\n${resultsBlock({ ...input, heldOut })}\n\nAfter.\n`;
       expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
     }
   });
@@ -185,36 +185,36 @@ describe('readmeBlock', () => {
       'line-break': { values: 12, redacted: 11, partial: 1, typed: 9, overRedactions: 0 },
       contained: { values: 3, redacted: 0, partial: 2, typed: 0, overRedactions: 4 },
     };
-    const block = readmeBlock({ ...input, generated: { ...SCORE, seed: 42, shapes } });
+    const block = resultsBlock({ ...input, generated: { ...SCORE, seed: 42, shapes } });
     expect(block).toContain(
       `${scoreTable(SCORE)}\n\n**Generated dataset, shape block** (15 labelled personal values, in cases apart from the main ones).`,
     );
     expect(block).toContain(
       `they are not part of the numbers above.\n\n${shapeTable(shapes)}\n\n**Held-out`,
     );
-    expect(readmeBlock(input)).not.toContain('shape block');
+    expect(resultsBlock(input)).not.toContain('shape block');
     const markdown = `# Title\n\n${block}\n\nAfter.\n`;
     expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
   });
 });
 
-describe('withReadmeBlock', () => {
-  const block = `${README_START}\nnew\n${README_END}`;
+describe('withResultsBlock', () => {
+  const block = `${RESULTS_START}\nnew\n${RESULTS_END}`;
 
   it('replaces what is between the markers, markers included', () => {
-    const readme = `before\n${README_START}\nold\n${README_END}\nafter\n`;
-    expect(withReadmeBlock(readme, block)).toBe(`before\n${block}\nafter\n`);
+    const page = `before\n${RESULTS_START}\nold\n${RESULTS_END}\nafter\n`;
+    expect(withResultsBlock(page, block)).toBe(`before\n${block}\nafter\n`);
   });
 
   it('changes nothing when the block is already current', () => {
-    const readme = `before\n${block}\nafter\n`;
-    expect(withReadmeBlock(readme, block)).toBe(readme);
+    const page = `before\n${block}\nafter\n`;
+    expect(withResultsBlock(page, block)).toBe(page);
   });
 
-  it('returns undefined when the README has no markers, or has them the wrong way round', () => {
-    expect(withReadmeBlock('no markers', block)).toBeUndefined();
-    expect(withReadmeBlock(`${README_START} only`, block)).toBeUndefined();
-    expect(withReadmeBlock(`${README_END} ${README_START}`, block)).toBeUndefined();
+  it('returns undefined when the page has no markers, or has them the wrong way round', () => {
+    expect(withResultsBlock('no markers', block)).toBeUndefined();
+    expect(withResultsBlock(`${RESULTS_START} only`, block)).toBeUndefined();
+    expect(withResultsBlock(`${RESULTS_END} ${RESULTS_START}`, block)).toBeUndefined();
   });
 });
 
@@ -279,20 +279,20 @@ describe('the echo table (ADR-033)', () => {
     expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
   });
 
-  it('the README block shows it after the held-out table, only once an echo is stored', async () => {
+  it('the results block shows it after the held-out table, only once an echo is stored', async () => {
     const input = { measuredOn: '2026-10-02', generated: { ...SCORE, seed: 42 }, heldOut: null };
-    expect(readmeBlock(input)).not.toContain('**Echo**');
+    expect(resultsBlock(input)).not.toContain('**Echo**');
     const heldOut = {
       ...dataset({ PAN: { values: 2, redacted: 2, typed: 2 } }),
       echo: { all: echo(5) },
     };
-    const block = readmeBlock({
+    const block = resultsBlock({
       ...input,
       generated: { ...input.generated, echo: generated },
       heldOut,
     });
     expect(block).toContain(`${scoreTable(heldOut)}\n\n**Echo** (ADR-033)`);
-    expect(block).toContain(`${echoTable(echoColumns(generated, echo(5)))}\n\n${README_END}`);
+    expect(block).toContain(`${echoTable(echoColumns(generated, echo(5)))}\n\n${RESULTS_END}`);
     const markdown = `# Title\n\n${block}\n\nAfter.\n`;
     expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
   });
@@ -323,10 +323,10 @@ describe('the sent table (ADR-040)', () => {
     expect(sentTable(generated, undefined)).not.toContain('known-failing');
   });
 
-  it('the README block shows it last, says what it measures, and lists the known-failing entries', async () => {
+  it('the results block shows it last, says what it measures, and lists the known-failing entries', async () => {
     const input = { measuredOn: '2026-10-07', generated: { ...SCORE, seed: 42 }, heldOut: null };
-    expect(readmeBlock(input)).not.toContain('**Sent as written**');
-    const block = readmeBlock({
+    expect(resultsBlock(input)).not.toContain('**Sent as written**');
+    const block = resultsBlock({
       ...input,
       generated: { ...input.generated, sent: generated },
       knownFailing: known,
@@ -338,10 +338,10 @@ describe('the sent table (ADR-040)', () => {
       'measured with names off, the default build, so no person name is detected and every one is sent',
     );
     expect(block).toContain(
-      `${sentTable(generated, undefined, known)}\n\n- Known-failing, \`glued-literal\`: bug-log 61, ADR-038.\n\n${README_END}`,
+      `${sentTable(generated, undefined, known)}\n\n- Known-failing, \`glued-literal\`: bug-log 61, ADR-038.\n\n${RESULTS_END}`,
     );
-    const without = readmeBlock({ ...input, generated: { ...input.generated, sent: generated } });
-    expect(without).toContain(`${sentTable(generated, undefined)}\n\n${README_END}`);
+    const without = resultsBlock({ ...input, generated: { ...input.generated, sent: generated } });
+    expect(without).toContain(`${sentTable(generated, undefined)}\n\n${RESULTS_END}`);
     for (const markdown of [block, without].map((b) => `# Title\n\n${b}\n\nAfter.\n`)) {
       expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
     }

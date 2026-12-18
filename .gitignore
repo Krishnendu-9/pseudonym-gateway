@@ -26,6 +26,7 @@ models/
 # Private working docs (see CLAUDE.md "Documentation")
 dev_docs/
 CLAUDE.md
+CHANGELOG.md
 # Machine samples taken during test runs (scripts/machine-sampler.ts)
 .machine-samples/
 # What the last `npm run eval:names` measured (eval/names-run.ts); committed

@@ -1,20 +1,22 @@
 # Measured results: notes
 
-The commentary that sat around the README's
-[Measured results](../README.md#measured-results), moved here from the
-README on 2026-10-14 so that the README stays short. The tables stay in
-the README; the generated block there is rewritten by `npm run eval` and
-checked on every push, while the notes below are dated observations that
-nothing re-checks. The text is the README's as it stood then; only its
-links, and a word where "above" or "below" no longer pointed at the right
-thing, were changed.
+The commentary that sat around the README's measured results, moved here
+from the README on 2026-10-14 so that the README stays short. The tables
+themselves followed on 2026-12-01 to [Measured results](results.md)
+([ADR-055](decisions.md#adr-055)); the generated block there is rewritten
+by `npm run eval` and checked on every push, while the notes below are
+dated observations that nothing re-checks. The text is the README's as it
+stood then; only its links, and a word where "above" or "below" no longer
+pointed at the right thing, were changed. Where a note below says "the
+README's generated block" or "the README's" measurement, that text is now
+on the results page.
 
 ## The PERSON rows, and the shape block row by row
 
 PERSON is measured here with names off, the default build, so its rows
 read 0; it was labelled from the start so that the "before" is on record.
 With names on, see
-[Choosing a person-name detector](../README.md#choosing-a-person-name-detector-phase-6a).
+[Choosing a person-name detector](results.md#choosing-a-person-name-detector-phase-6a).
 The main cases' 153 names come from a
 short list in sentences that say a name follows; the shape block's `names`
 row is the harder set Phase 6 is measured on: 612 names paired at random
@@ -123,7 +125,7 @@ and the host rule keeps a placeholder followed by what could continue a
 host name (`[CARD_1].com`, `CARD_1-x`, `Aadhaar 1.5`). The
 echo table cannot show the code case, because neither dataset
 contains code; the README's
-[model measurement](../README.md#what-a-real-model-does-with-placeholders)
+[model measurement](results.md#what-a-real-model-does-with-placeholders)
 found it (2 of 34 values in one
 task) ([ADR-018](decisions.md#adr-018),
 [ADR-033](decisions.md#adr-033)).
@@ -153,7 +155,7 @@ put its reasoning into the answer itself (ending with a stray
 restoration does not read.
 
 ("The same CPU" is the one the README's
-[model measurement](../README.md#what-a-real-model-does-with-placeholders)
+[model measurement](results.md#what-a-real-model-does-with-placeholders)
 ran on, 2026-10-02.)
 
 ## The person-name comparison
@@ -162,7 +164,7 @@ Both rows were measured on the Intel Core i5-12450H. The generated row is
 reproduced exactly on machines without AVX-512, and differs by one extra
 correct name, identically, on machines with it (502/612, 662/934),
 whatever the CPU model's name; the held-out row is not re-run on any other
-CPU ([Person names](../README.md#person-names)).
+CPU ([Person names](person-names.md#which-cpus-the-figures-hold-on)).
 
 The held-out figure is the one to quote: the generated set and the
 detector configuration share an author, while the held-out set was
@@ -200,7 +202,7 @@ instead of a flat rate per KiB would likely allow B on by default. The
 rule was not changed after seeing this.
 
 ("Both rows", "the generated row" and "the tables above" are the README's
-[Choosing a person-name detector](../README.md#choosing-a-person-name-detector-phase-6a)
+[Choosing a person-name detector](results.md#choosing-a-person-name-detector-phase-6a)
 tables and its generated block.)
 
 ## Why the stream limit is 32 MiB

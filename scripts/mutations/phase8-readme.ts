@@ -11,7 +11,9 @@
 // documented claim stops being true (the brief's old example is no longer
 // held; the fourth gap closes). P1 to P4 (added the same day, ADR-049's
 // second round): the timing tests' growth limit and CI's coverage
-// threshold, each changed in the README and at its source.
+// threshold, each changed in the README and at its source. Since
+// 2026-12-01 (ADR-055) C1's text is in docs/results.md and P1's and P3's in
+// docs/running.md, moved there from the README word for word.
 
 import type { Mutation } from '../mutate.js';
 
@@ -59,8 +61,8 @@ export const MUTATIONS: readonly Mutation[] = [
   },
   {
     id: 'C1',
-    what: 'the README says 501 main cases',
-    file: 'README.md',
+    what: 'the results page says 501 main cases',
+    file: 'docs/results.md',
     tests: README_TESTS,
     find: 'headline table is its **500 main cases**',
     replace: 'headline table is its **501 main cases**',
@@ -108,15 +110,15 @@ export const MUTATIONS: readonly Mutation[] = [
   },
   {
     id: 'P1',
-    what: 'the README says the timing tests fail at a growth of 9',
-    file: 'README.md',
+    what: 'the docs say the timing tests fail at a growth of 9',
+    file: 'docs/running.md',
     tests: README_TESTS,
     find: 'fails if the time grows 8 times or more',
     replace: 'fails if the time grows 9 times or more',
   },
   {
     id: 'P2',
-    what: 'the growth limit becomes 9, the README still says 8',
+    what: 'the growth limit becomes 9, the docs still say 8',
     file: 'test/support/linear-time.ts',
     tests: README_TESTS,
     find: 'export const MAX_GROWTH_RATIO = 8;',
@@ -124,15 +126,15 @@ export const MUTATIONS: readonly Mutation[] = [
   },
   {
     id: 'P3',
-    what: 'the README says coverage fails below 99%',
-    file: 'README.md',
+    what: 'the docs say coverage fails below 99%',
+    file: 'docs/running.md',
     tests: README_TESTS,
     find: 'the run fails below\n100% of lines',
     replace: 'the run fails below\n99% of lines',
   },
   {
     id: 'P4',
-    what: 'the coverage threshold becomes 99%, the README still says 100%',
+    what: 'the coverage threshold becomes 99%, the docs still say 100%',
     file: 'vitest.config.ts',
     tests: README_TESTS,
     find: 'thresholds: { 100: true },',

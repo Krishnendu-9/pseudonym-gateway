@@ -1,17 +1,57 @@
 # Detection: rules, costs and known gaps
 
-The detail behind the README's
-[Supported data types](../README.md#supported-data-types) table, moved
-here from the README on 2026-10-14 so that the README stays short. The
-text is the README's as it stood then; only its links were changed to work
+Which data types Pseudonym detects, how each is checked, what each rule
+costs in ordinary text, and every known gap. The supported-types table
+moved here from the README on 2026-12-01 so that the README stays short
+([ADR-055](decisions.md#adr-055)); the rest moved on 2026-10-14. The text
+is the README's as it stood then; only its links were changed to work
 from this folder. Why each rule is what it is: the
 [decision record](decisions.md).
+
+## Supported data types
+
+The types marked "redacted" below are replaced before a request leaves
+Pseudonym, in every message and in `stop`. Everything else in a message is
+sent as written: a person's name typed into a message **goes to the
+provider unless names are switched on** (off by default, below). The measurements below come from
+synthetic datasets, one of them small, so do not rely on Pseudonym to
+protect real data.
+
+| Type                                | Validation                                                                                                                                                                                    | Status   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| Email                               | pattern (Unicode addresses included)                                                                                                                                                          | redacted |
+| Phone (India + international)       | libphonenumber-js, full metadata                                                                                                                                                              | redacted |
+| Aadhaar                             | Verhoeff check digit, first digit 2–9                                                                                                                                                         | redacted |
+| PAN                                 | format + holder-type letter                                                                                                                                                                   | redacted |
+| Card number                         | Luhn + issuer prefix (Visa, Mastercard, Amex, Discover, RuPay, Diners, JCB, UnionPay)                                                                                                         | redacted |
+| API keys, tokens, private keys      | a known format: prefix, alphabet and length (OpenAI, Anthropic, GitHub, GitLab, AWS, Stripe, Razorpay, Slack, Google, npm, Hugging Face), JSON Web Tokens, PEM private key blocks             | redacted |
+| Passwords and codes after a keyword | none possible: the value directly after "password", "api key", "token", "secret", "OTP", "PIN", "CVV" and similar, in English and Hindi                                                       | redacted |
+| Any other number of 9+ digits       | none: a safety net for numbers no detector claimed (bank accounts, odd layouts)                                                                                                               | redacted |
+| UPI ID                              | a handle on Pseudonym's list of 51 app and bank handles (Google Pay, PhonePe, Paytm, BHIM, banks' own…), compiled from public sources, not NPCI's list; any other handle only near a keyword  | redacted |
+| IFSC code                           | a bank code on Pseudonym's list of 260 (every bank with branches in RBI's list of NEFT-enabled branches, taken from a published copy of RBI's files); any other bank code only near a keyword | redacted |
+| IP address (IPv4 and IPv6)          | parsed by hand: four parts of 0–255, or an IPv6 form (compressed, full, with an IPv4 part); addresses no single host owns (loopback, netmasks, multicast) are left as written                 | redacted |
+| Passport number                     | none possible: a letter and 7 digits, only near "passport" or पासपोर्ट                                                                                                                        | redacted |
+| Voter ID (EPIC)                     | none possible: 3 letters and 7 digits, only near "voter", "EPIC", मतदाता or वोटर                                                                                                              | redacted |
+| Date of birth                       | a real calendar date in a common form, only near "DOB", "birth", "born", "birthday", जन्म or "janm"/"janam"                                                                                   | redacted |
+| Person names                        | local NER model and a name list, no validation; **off by default** (`PSEUDONYM_NAMES`)                                                                                                        | optional |
+
+Why each type is checked the way it is: phone numbers
+[ADR-004](decisions.md#adr-004); checks and keywords
+[ADR-010](decisions.md#adr-010); the 9+-digit safety net
+[ADR-011](decisions.md#adr-011); secrets
+[ADR-022](decisions.md#adr-022); UPI IDs
+[ADR-024](decisions.md#adr-024); IFSC codes
+[ADR-025](decisions.md#adr-025); IP addresses
+[ADR-026](decisions.md#adr-026); passport numbers, voter IDs and
+dates of birth [ADR-031](decisions.md#adr-031); person names
+[ADR-035](decisions.md#adr-035) and
+[ADR-036](decisions.md#adr-036).
 
 ## Which detected matches count
 
 Which detected matches count ([ADR-010](decisions.md#adr-010)):
 
-- **Validated** (passes the checks in the README's table): always.
+- **Validated** (passes the checks in the table above): always.
 - **Right shape, failed checks** (for example an Aadhaar with a typo in its
   check digit): only if a keyword for that type is nearby ("Aadhaar", "UID",
   "card", "PAN", "call", "mobile", and Hindi आधार, कार्ड, पैन, फ़ोन, मोबाइल).

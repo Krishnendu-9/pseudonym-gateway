@@ -315,21 +315,25 @@ Node 22.20 or newer is required (`.nvmrc` says 22.23.3). It listens on
 
 ### Configuration (`.env` or the environment)
 
-| Variable                                | Default                                  | Meaning                                                                                                                       |
-| --------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `PSEUDONYM_MODEL`                       | none (required)                          | The model the provider runs; requests must name it exactly                                                                    |
-| `PSEUDONYM_PROVIDER`                    | `ollama`                                 | `ollama` or `gemini` (since 2026-10-11; see "Providers")                                                                      |
-| `PSEUDONYM_PROVIDER_BASE_URL`           | the provider's own                       | `http://localhost:11434/v1` for Ollama; Gemini's in "Providers"                                                               |
-| `PSEUDONYM_PROVIDER_API_KEY`            | unset                                    | Sent as `Authorization: Bearer …` only if set (local Ollama ignores it); required for Gemini                                  |
-| `PSEUDONYM_PROVIDER_TIMEOUT_MS`         | 120000                                   | How long to wait for the model: the whole call, or when streaming each wait (Phase 4b)                                        |
-| `PSEUDONYM_MAX_BODY_BYTES`              | 262144 (256 KiB)                         | Larger requests get a 413 (ADR-015)                                                                                           |
-| `PSEUDONYM_MAX_RESPONSE_BYTES`          | 1048576 (1 MiB)                          | The most of a non-streamed provider answer Pseudonym reads (Phase 4b, ADR-020)                                                |
-| `PSEUDONYM_MAX_STREAM_BYTES`            | 33554432 (32 MiB)                        | The most of a streamed provider answer Pseudonym reads, counted on the wire (ADR-020 amendment)                               |
-| `PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS`   | `false`                                  | `true` restores inside URLs too (not recommended)                                                                             |
-| `PSEUDONYM_PLACEHOLDER_INSTRUCTION`     | `false`                                  | Adds a short system message asking the model to copy placeholders exactly (ADR-017; off since it did not help the demo model) |
-| `PSEUDONYM_NAMES`                       | unset (off)                              | `true` turns person names on (Phase 6, ADR-037); see "Person names"                                                           |
-| `PSEUDONYM_DISABLE_HARDENING`           | `false`                                  | `true` turns the start-up guard off (ADR-047); only for development on Linux, never in production or a container              |
-| `HOST`, `PORT`, `LOG_LEVEL`, `NODE_ENV` | `127.0.0.1`, 3000, `info`, `development` | The usual; `NODE_ENV` turns nothing on or off (ADR-047)                                                                       |
+| Variable                                | Default                                  | Meaning                                                                                                                                                        |
+| --------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PSEUDONYM_MODEL`                       | none (required)                          | The model the provider runs; requests must name it exactly                                                                                                     |
+| `PSEUDONYM_PROVIDER`                    | `ollama`                                 | `ollama` or `gemini` (since 2026-10-11; see "Providers")                                                                                                       |
+| `PSEUDONYM_PROVIDER_BASE_URL`           | the provider's own                       | `http://localhost:11434/v1` for Ollama; Gemini's in "Providers"                                                                                                |
+| `PSEUDONYM_PROVIDER_API_KEY`            | unset                                    | Sent as `Authorization: Bearer …` only if set (local Ollama ignores it); required for Gemini                                                                   |
+| `PSEUDONYM_GATEWAY_TOKEN`               | unset                                    | Set: every chat request must send `Authorization: Bearer <this>` (a client's `apiKey`), or gets a 401. At least 32 characters; see "Who can call it" (ADR-052) |
+| `PSEUDONYM_PROVIDER_TIMEOUT_MS`         | 120000                                   | How long to wait for the model: the whole call, or when streaming each wait (Phase 4b)                                                                         |
+| `PSEUDONYM_MAX_BODY_BYTES`              | 262144 (256 KiB)                         | Larger requests get a 413 (ADR-015)                                                                                                                            |
+| `PSEUDONYM_MAX_RESPONSE_BYTES`          | 1048576 (1 MiB)                          | The most of a non-streamed provider answer Pseudonym reads (Phase 4b, ADR-020)                                                                                 |
+| `PSEUDONYM_MAX_STREAM_BYTES`            | 33554432 (32 MiB)                        | The most of a streamed provider answer Pseudonym reads, counted on the wire (ADR-020 amendment)                                                                |
+| `PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS`   | `false`                                  | `true` restores inside URLs too (not recommended)                                                                                                              |
+| `PSEUDONYM_PLACEHOLDER_INSTRUCTION`     | `false`                                  | Adds a short system message asking the model to copy placeholders exactly (ADR-017; off since it did not help the demo model)                                  |
+| `PSEUDONYM_NAMES`                       | unset (off)                              | `true` turns person names on (Phase 6, ADR-037); see "Person names"                                                                                            |
+| `PSEUDONYM_POLICY`                      | unset (every type redacted)              | `TYPE:action` entries (`redact`, `block` or `allow`), comma-separated, e.g. `AADHAAR:block,IP:allow`; see "A policy per type" (ADR-057)                        |
+| `PSEUDONYM_ALLOW_VALUES`                | unset                                    | Single values sent as written, `TYPE:value`, comma-separated, e.g. `EMAIL:support@example.com`; see "A policy per type" (ADR-057)                              |
+| `PSEUDONYM_METRICS`                     | `false`                                  | `true` adds `GET /metrics`, counts and timings only, behind the gateway token if set; see "Metrics" (ADR-058)                                                  |
+| `PSEUDONYM_DISABLE_HARDENING`           | `false`                                  | `true` turns the start-up guard off (ADR-047); only for development on Linux, never in production or a container                                               |
+| `HOST`, `PORT`, `LOG_LEVEL`, `NODE_ENV` | `127.0.0.1`, 3000, `info`, `development` | The usual; `NODE_ENV` turns nothing on or off (ADR-047)                                                                                                        |
 
 A wrong value stops the server at start-up with a message naming the
 variable, never its value.
@@ -392,12 +396,14 @@ Errors use OpenAI's shape, `{"error": {"message", "type", "param", "code"}}`:
 | 400    | invalid or unsupported request (codes `invalid_json`, `invalid_request`, `unsupported_feature`, `model_not_found`; `stream_not_supported` existed until Phase 4b)                                                                                                                                                                                 |
 | 400    | a parameter the configured provider and model were measured refusing, refused before anything is sent: `unsupported_parameter` (refused at any value) or `unsupported_value` (refused at this value), with `param` naming the field (see "Providers")                                                                                             |
 | 400    | the provider answered 400 (`provider_rejected_request`, `param` null); a 502 before 2026-10-11                                                                                                                                                                                                                                                    |
+| 401    | a gateway token is set and the request did not send it (`invalid_api_key`, "missing or invalid gateway token", with `WWW-Authenticate: Bearer`). Checked before the body is read, so it comes before any 400, 413 or 415; nothing is sent to the provider (ADR-052)                                                                               |
 | 404    | any other endpoint                                                                                                                                                                                                                                                                                                                                |
 | 413    | body over the limit                                                                                                                                                                                                                                                                                                                               |
 | 415    | not `application/json` (a `charset` parameter is fine)                                                                                                                                                                                                                                                                                            |
 | 422    | more than 9,999 different values of one type in one request (`too_many_values`)                                                                                                                                                                                                                                                                   |
 | 500    | Pseudonym's own bug (`internal_error`)                                                                                                                                                                                                                                                                                                            |
 | 502    | the provider failed, answered with an error other than 400 or 429 (`provider_error`, with its status number), answered with something unusable, or answered `stop` with no text and no refusal (`provider_empty_response`). Its own error message is never passed on: it can echo the prompt                                                      |
+| 502    | the provider could not be reached (`provider_unavailable`): nothing listening, the connection dropped, or the provider answered with a redirect, which is never followed (ADR-051; since 2026-11-30). If a provider moved its endpoint, change `PSEUDONYM_PROVIDER_BASE_URL`; the log says only `failure: unavailable`                            |
 | 503    | the provider answered 429: it is limiting the gateway, whose key every client shares (`provider_rate_limited`). Comes with `Retry-After: 30`, the gateway's own value, never the provider's; the OpenAI SDKs wait that long before each of their two retries                                                                                      |
 | 503    | names on, and the names could not be found: the model failed, did not answer within the names timeout, has too many requests waiting, or has crashed (`name_detection_unavailable`, "name detection is unavailable"). The request is never sent without its names. Which of these it was is in the log only; no `Retry-After`. See "Person names" |
 | 504    | the provider did not answer within the timeout                                                                                                                                                                                                                                                                                                    |
@@ -619,8 +625,8 @@ The promise says detection is "measured and published, per data type".
   every lookalike (an order number, a timestamp, a PAN-shaped product code).
   The same person wrote this generator and the detectors, so it is good at
   showing that something broke and weak at showing what nobody thought of.
-- **Held-out:** 80 messages in 76 cases (the README's results block,
-  2026-10-06; 58 in 54 when this section was written). Stated exactly: drafted with AI
+- **Held-out:** 80 messages in 76 cases (the results block in
+  [Measured results](results.md), 2026-10-06; 58 in 54 when this section was written). Stated exactly: drafted with AI
   assistance in a separate session that did not write the detectors, then
   reviewed by the project's author. It is blind (no case was run against the
   detectors before the set was committed), it was committed before the newer
@@ -659,10 +665,11 @@ datasets give the same text every time, so:
   changed counts stay in the file's history;
 - a count that gets **better** also fails, until
   `npx tsx eval/run.ts --update` makes it the new floor. That keeps the file
-  and the README table current;
-- the README table between the `eval:start` and `eval:end` markers is
-  generated from that file. Do not edit it by hand: the run fails if it
-  differs.
+  and the results tables current;
+- the tables between the `eval:start` and `eval:end` markers in
+  `docs/results.md` (in the README until 2026-12-01, ADR-055) are
+  generated from that file. Do not edit them by hand: the run fails if
+  they differ.
 
 The held-out set joined the baseline with its first measurement
 (`npx tsx eval/run.ts --update --with-held-out`, 2026-09-30). From then on,
@@ -1152,7 +1159,7 @@ on one line get one placeholder.
 Cost: lists of short codes (two or three 4-digit codes per line) and lists
 of 6-digit numbers one per line are sometimes redacted, because the end of
 one line and the start of the next can pass the Aadhaar or card checks.
-The README lists the measured numbers.
+[Measured results](results.md) lists the measured numbers.
 
 ## Passport numbers, voter IDs and dates of birth (Phase 5c item 5, 2026-10-02, ADR-031)
 
@@ -1753,26 +1760,222 @@ it does not remove it. A value it misses is sent as written, and with
 names off, the default, so is every person name. The README's threat
 model, "Google's free tier", gives the measured figures.
 
+## A policy per type (2026-12-01, ADR-057)
+
+By default every detected value is redacted. Two variables change that,
+per type and per value. Both are read at start-up only.
+
+### Blocking a type
+
+```
+PSEUDONYM_POLICY=AADHAAR:block,CARD:block
+```
+
+A request with a value detected as a blocked type anywhere in it (any
+message of the history, or `stop`) is refused, and nothing is sent to
+the provider. Streamed or not, the answer is the same 422, before any
+stream starts:
+
+```json
+{
+  "error": {
+    "message": "the request contains values of a type this gateway does not send: AADHAAR, CARD",
+    "type": "invalid_request_error",
+    "param": null,
+    "code": "blocked_by_policy"
+  }
+}
+```
+
+It names every blocked type found, once each, never a value or where it
+was. Two things follow from blocking what is detected:
+
+- **A false positive blocks too.** Whatever would have been redacted as
+  that type blocks the request, including a match found only through a
+  keyword. `NUMBER:block` blocks every long number nothing else claimed.
+- **A blocked value in an old message blocks every later request** of
+  that conversation, since the client sends the whole history each time.
+  The user has to remove it from the history.
+
+### Allowing a type
+
+```
+PSEUDONYM_POLICY=IP:allow
+```
+
+A value detected as an allowed type is sent as written. That never lets
+another type through:
+
+- Any other type's detection over it still wins, even one with exactly
+  its span: some IPv4 addresses are also valid mobile numbers, digit for
+  digit, and with `IP:allow` those are still redacted, as phone numbers.
+- An allowed value with a letter in it (an email address, a UPI ID) still
+  has its long numbers redacted as `NUMBER`: with `EMAIL:allow`,
+  `a.<12 digits>@example.com` is sent as `a.[NUMBER_1]@example.com`
+  (bug-log 80). One written in digits and separators alone (a phone
+  number, a card, an IPv4 address) is sent whole.
+- The cost is the other way: sometimes a value of an allowed type is
+  still redacted, as another type. That is over-redaction, never a leak.
+  For example, with `IP:allow` the documentation address `203.0.113.100`
+  and those above it are still redacted, as phone numbers: their digits
+  form valid Indian landline numbers (checked 2026-12-18).
+
+`NUMBER:allow` turns the safety net off. `PERSON` cannot be allowed: with
+names on that is the same as names off, which is the way to do it.
+
+### Allowing single values
+
+```
+PSEUDONYM_ALLOW_VALUES=EMAIL:support@example.com,PHONE:+918012345678
+```
+
+A detection whose type and value match an entry is sent as written; the
+rest of that type is still redacted. Values are compared the way
+redaction compares them (ADR-013): `+91 80 1234 5678` and `080-1234 5678`
+match `PHONE:+918012345678`; an email address matches in any case. A
+longer value that contains it does not match (`xsupport@example.com`),
+nor the same digits detected as another type (a phone number inside a
+UPI ID). An allowed value is checked before a block, so
+`PSEUDONYM_POLICY=EMAIL:block` with one allowed address refuses every
+address but that one. A value cannot contain a comma. Split at the first
+colon, so `IP:2001:db8::1` is one IPv6 address.
+
+**A value that can never match** (since 2026-12-18, ADR-057 amendment).
+At start-up each allowed value is checked: detected on its own, or right
+after a keyword for its type (`passport `, `password=` and so on), is it
+exactly one value of the type it is listed under? If not, it can never
+match, and a `policy warning:` line names the type and how many such
+values it has, never the values. The gateway still starts, and those
+values are redacted as usual. Typical causes: a typo (`PHONE:12345`), or a
+value the gateway reads as another type (a long number listed as
+`NUMBER` that is also a valid phone number is read as a phone number;
+list it as `PHONE`). Passing the check does not promise every use matches: a value
+that needs a keyword matches only where one is near it. `PERSON` values
+are not checked, since that needs the name model.
+
+### What refuses to start
+
+The message names the variable, never its value: an unknown type or
+action (both are case-sensitive: `AADHAAR:block`, not `aadhaar:Block`),
+a type listed twice, an entry that is not `TYPE:something`, and `PERSON`
+in either variable with names off, or `PERSON:allow` with names on. An
+empty variable is the same as an unset one.
+
+At start-up a `policy:` line says what is blocked and allowed, and how
+many values per type are allowed ("Start-up messages", below).
+
+### What the promise covers
+
+The promise holds for the default policy. An allowed type or value is
+sent as written by the operator's choice. A blocked type is never sent.
+Both are in the [threat model](threat-model.md). What allowing a type
+must never do, send a value of another type, has its own no-leak test
+(`no-leak-policy.test.ts`, [testing guide](testing-guide.md)).
+
+## The playground (2026-12-01, ADR-059)
+
+```
+npm run playground          # then open http://127.0.0.1:4000/
+```
+
+Starts, on 127.0.0.1 only: the real gateway, a stub provider in place of a
+model, and a page. Type a message or press **New example** (a synthetic
+message from the seeded generators), choose how the stub answers, and
+send. Four panels show what you sent, what the provider saw, what it
+answered and what came back, with placeholders highlighted.
+
+| The stub answers with | What it shows                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| an echo               | Placeholders out, real values back                                                                                                           |
+| loose rewrites        | Tolerant restoration: `[card_1]`, `[Email 1]`, `PAN_1`, `Upi_1` are all restored                                                             |
+| an injection attempt  | Restoration safety: the value is restored in the text, never inside the image or link URL (the attack in "Restoration safety")               |
+| **stream** ticked     | The stub streams in 3-character chunks that split placeholders; the two lists show the chunks the provider sent and the fewer the client got |
+
+- `PSEUDONYM_POLICY` and `PSEUDONYM_ALLOW_VALUES`, if set in the shell,
+  apply to its gateway: `PSEUDONYM_POLICY=CARD:block npm run playground`
+  shows the 422 and "the gateway never called the provider".
+- Person names are off, so they pass through as written; the example's
+  first name shows that gap.
+- `PLAYGROUND_PORT` changes the page's port (4000 by default; a port
+  number from 0 to 65535, or it refuses to start). The gateway and the
+  stub take any free port.
+- The page server answers only requests addressed to `127.0.0.1` or
+  `localhost` on its own port, sent from its own page (since 2026-12-18):
+  any other `Host` gets a 403, so a web page cannot reach it by pointing
+  its own name at 127.0.0.1 (DNS rebinding); a request whose `Origin` is
+  another site gets a 403; and anything but JSON gets a 415.
+- It shows what the code does with each shape, not what a real model
+  writes: that is measured in "What a real model does with placeholders".
+- A development tool: not in the Docker image, never reachable from
+  another machine.
+
+## Metrics (2026-12-01, ADR-058)
+
+Off by default. `PSEUDONYM_METRICS=true` adds `GET /metrics` in the
+Prometheus text format. With `PSEUDONYM_GATEWAY_TOKEN` set it needs the
+same `Authorization: Bearer <token>` as chat; without a token it is as
+open as chat, and start-up warns if the gateway listens off loopback.
+
+```
+curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/metrics
+```
+
+| Series                                     | What it counts                                                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `pseudonym_requests_total{status,stream}`  | Chat requests answered, by HTTP status; `stream` is `true`, `false`, or `unknown` (refused before the body was parsed)              |
+| `pseudonym_values_redacted_total{type}`    | Distinct values replaced by a placeholder, per request, by type                                                                     |
+| `pseudonym_requests_blocked_total{type}`   | Requests the policy refused, once per blocked type found ("A policy per type")                                                      |
+| `pseudonym_stream_outcomes_total{outcome}` | Streams that started, by how they ended: `completed`, `failed` (an `error` event after the 200) or `client_left` (since 2026-12-18) |
+| `pseudonym_request_duration_seconds`       | Histogram of whole chat requests, provider and stream included (5 ms to 120 s)                                                      |
+| `pseudonym_redaction_duration_seconds`     | Histogram of the time redaction held the event loop per request (1 ms to 10 s; bug-log 79)                                          |
+| `pseudonym_event_loop_delay_seconds{stat}` | `p50`, `p99` and `max` event-loop delay since the last scrape                                                                       |
+
+How to read them:
+
+- **Nothing from a request is in them.** Every label is a type name, a
+  status code or a fixed word; the integration test plants values in
+  requests and checks none appears.
+- **A value is counted on every request it is in.** A client resends the
+  whole history, so a card mentioned once is counted again on every
+  follow-up: these are values redacted, not people or cards.
+- **A stream's status is sent before it can fail.** A streamed answer
+  that fails part-way is a 200 in `pseudonym_requests_total` and a
+  `failed` in `pseudonym_stream_outcomes_total`; alert on the second.
+- **Not counted:** a request that is not streamed whose client leaves
+  before the answer ends (a streamed one is counted as `client_left`),
+  `/health`, `/metrics` itself, and unknown paths.
+- **Each process counts for itself,** from 0 at start: sum across
+  replicas in Prometheus. The event-loop figures are reset at each
+  scrape, so scrape each gateway from one place.
+- **Counts per type are a weak side channel.** On a quiet gateway "one
+  Aadhaar number at 10:03" can point at one person's request; that is
+  why they are off by default and behind the token
+  ([threat model](threat-model.md)).
+
 ## Start-up messages
 
 Written to standard error. None of them prints a key, a URL or any request
 text. Those that refuse to start exit with code 1.
 
-| Message                                                                                                                                                                                                                                | Cause                                                                                                                                                                                                                                                                                                                      | Starts? |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `Invalid environment variables: <names>`                                                                                                                                                                                               | One or more variables are wrong. Lists their names, comma-separated, never their values. Among the causes: `PSEUDONYM_MODEL` unset (it has no default), `PSEUDONYM_PROVIDER=gemini` with no key (`PSEUDONYM_PROVIDER_API_KEY`), and a key with a plain `http://` base URL off this machine (`PSEUDONYM_PROVIDER_BASE_URL`) | No      |
-| `hardening off: PSEUDONYM_DISABLE_HARDENING=true; dumps and the debugger are not checked`                                                                                                                                              | `PSEUDONYM_DISABLE_HARDENING=true` (ADR-047). Only for development on Linux                                                                                                                                                                                                                                                | Yes     |
-| `hardening warning: core dumps, crash dumps and debugger attach cannot be verified on <platform>; production is supported on Linux only`                                                                                               | Any platform but Linux, as Node names it (`win32` for Windows, `darwin` for macOS)                                                                                                                                                                                                                                         | Yes     |
-| `hardening warning: the host pipes core dumps to a handler, which ignores the core size limit; disable core dump storage on the host`                                                                                                  | Linux, and `/proc/sys/kernel/core_pattern` starts with `\|`                                                                                                                                                                                                                                                                | Yes     |
-| `hardening problem: <flag> must not be set in production`                                                                                                                                                                              | A debugger, heap-snapshot or diagnostic-report flag in the command line or `NODE_OPTIONS` (`--inspect`, `--inspect-brk`, `--inspect-wait`, `--heapsnapshot-signal`, `--heapsnapshot-near-heap-limit`, `--report-on-signal`, `--report-on-fatalerror`, `--report-uncaught-exception`, `--abort-on-uncaught-exception`)      | No      |
-| `hardening problem: --disable-sigusr1 must be set in production (SIGUSR1 starts the inspector)`                                                                                                                                        | Linux, started without `--disable-sigusr1` (`npm run dev` does not pass it)                                                                                                                                                                                                                                                | No      |
-| `hardening problem: core dumps must be disabled (ulimit -c 0)`                                                                                                                                                                         | Linux, core dump size limit not 0                                                                                                                                                                                                                                                                                          | No      |
-| `hardening problem: could not read the core dump size limit`                                                                                                                                                                           | Linux, `/proc/self/limits` unreadable or without that line                                                                                                                                                                                                                                                                 | No      |
-| `provider warning: PSEUDONYM_MODEL "<model>" differs only by a leading "models/" from "<profiled model>", which the <provider> profile has measured refusals for; requests for this model are not checked against them before sending` | The `models/` prefix ("Providers", above)                                                                                                                                                                                                                                                                                  | Yes     |
-| `provider warning: PSEUDONYM_PROVIDER_BASE_URL is a plain http:// loopback address and PSEUDONYM_PROVIDER_API_KEY is set: the key is sent unencrypted, in the Authorization header, to a local address`                                | A key, and a plain `http://` base URL on this machine (`localhost`, 127.0.0.0/8 or `[::1]`, as the URL parser reads the host)                                                                                                                                                                                              | Yes     |
-| `names warning: ONNX Runtime's telemetry cannot be turned off on Windows; see the README's threat model, "Disclosed: a dependency's telemetry"`                                                                                        | Names on, on Windows ("Running in a container", below)                                                                                                                                                                                                                                                                     | Yes     |
-| `{"fatal":{"name":"NameStartupError","code":"…"}}`                                                                                                                                                                                     | Names on, and the name list, a model file or the model is wrong or missing (codes in the [step 4a table](#name-startup-checks))                                                                                                                                                                                            | No      |
-| `{"fatal":{"name":"…","code":"…"}}`                                                                                                                                                                                                    | Any other error while starting, with the error's name and code (or its stack frames when it has none); for example `{"fatal":{"name":"Error","code":"EADDRINUSE"}}` when the port is already in use (checked 2026-10-14)                                                                                                   | No      |
+| Message                                                                                                                                                                                                                                | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Starts? |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `Invalid environment variables: <names>`                                                                                                                                                                                               | One or more variables are wrong. Lists their names, comma-separated, never their values. Among the causes: `PSEUDONYM_MODEL` unset (it has no default), `PSEUDONYM_PROVIDER=gemini` with no key (`PSEUDONYM_PROVIDER_API_KEY`), and a key with a plain `http://` base URL off this machine (`PSEUDONYM_PROVIDER_BASE_URL`), and a client token shorter than 32 characters or with a character outside `A-Z a-z 0-9 - . _ ~ + /` (then `=` only at the end; `PSEUDONYM_GATEWAY_TOKEN`) | No      |
+| `hardening off: PSEUDONYM_DISABLE_HARDENING=true; dumps and the debugger are not checked`                                                                                                                                              | `PSEUDONYM_DISABLE_HARDENING=true` (ADR-047). Only for development on Linux                                                                                                                                                                                                                                                                                                                                                                                                           | Yes     |
+| `hardening warning: core dumps, crash dumps and debugger attach cannot be verified on <platform>; production is supported on Linux only`                                                                                               | Any platform but Linux, as Node names it (`win32` for Windows, `darwin` for macOS)                                                                                                                                                                                                                                                                                                                                                                                                    | Yes     |
+| `hardening warning: the host pipes core dumps to a handler, which ignores the core size limit; disable core dump storage on the host`                                                                                                  | Linux, and `/proc/sys/kernel/core_pattern` starts with `\|`                                                                                                                                                                                                                                                                                                                                                                                                                           | Yes     |
+| `hardening problem: <flag> must not be set in production`                                                                                                                                                                              | A debugger, heap-snapshot or diagnostic-report flag in the command line or `NODE_OPTIONS` (`--inspect`, `--inspect-brk`, `--inspect-wait`, `--heapsnapshot-signal`, `--heapsnapshot-near-heap-limit`, `--report-on-signal`, `--report-on-fatalerror`, `--report-uncaught-exception`, `--abort-on-uncaught-exception`)                                                                                                                                                                 | No      |
+| `hardening problem: --disable-sigusr1 must be set in production (SIGUSR1 starts the inspector)`                                                                                                                                        | Linux, started without `--disable-sigusr1` (`npm run dev` does not pass it)                                                                                                                                                                                                                                                                                                                                                                                                           | No      |
+| `hardening problem: core dumps must be disabled (ulimit -c 0)`                                                                                                                                                                         | Linux, core dump size limit not 0                                                                                                                                                                                                                                                                                                                                                                                                                                                     | No      |
+| `hardening problem: could not read the core dump size limit`                                                                                                                                                                           | Linux, `/proc/self/limits` unreadable or without that line                                                                                                                                                                                                                                                                                                                                                                                                                            | No      |
+| `provider warning: PSEUDONYM_MODEL "<model>" differs only by a leading "models/" from "<profiled model>", which the <provider> profile has measured refusals for; requests for this model are not checked against them before sending` | The `models/` prefix ("Providers", above)                                                                                                                                                                                                                                                                                                                                                                                                                                             | Yes     |
+| `provider warning: PSEUDONYM_PROVIDER_BASE_URL is a plain http:// loopback address and PSEUDONYM_PROVIDER_API_KEY is set: the key is sent unencrypted, in the Authorization header, to a local address`                                | A key, and a plain `http://` base URL on this machine (`localhost`, 127.0.0.0/8 or `[::1]`, as the URL parser reads the host)                                                                                                                                                                                                                                                                                                                                                         | Yes     |
+| `client warning: PSEUDONYM_GATEWAY_TOKEN is unset and HOST "<host>" is not a loopback address: anyone who can reach the port can send requests with the provider's key`                                                                | No client token, and `HOST` is not `localhost`, 127.0.0.0/8 or `::1`. Every container started without a token prints it, since the image sets `HOST=0.0.0.0` (ADR-052)                                                                                                                                                                                                                                                                                                                | Yes     |
+| `policy: blocked (refused, never sent): <types>; allowed (sent as written): <types>; allowed values: <type> <count>, …`                                                                                                                | `PSEUDONYM_POLICY` or `PSEUDONYM_ALLOW_VALUES` changes something ("A policy per type", above). Only the parts that apply are printed; values are counted, never shown                                                                                                                                                                                                                                                                                                                 | Yes     |
+| `policy warning: PSEUDONYM_ALLOW_VALUES has values never detected as the type they are listed under (<type> <count>, …): they never match, and are redacted as usual`                                                                  | An allowed value that is not one value of its type as the gateway reads it ("A value that can never match", above; ADR-057 amendment). Types and counts only, never a value                                                                                                                                                                                                                                                                                                           | Yes     |
+| `metrics warning: PSEUDONYM_METRICS=true and PSEUDONYM_GATEWAY_TOKEN is unset on HOST "<host>": anyone who can reach the port can read the request counts per type at /metrics`                                                        | Metrics on, no client token, and `HOST` is not a loopback address ("Metrics", above; ADR-058)                                                                                                                                                                                                                                                                                                                                                                                         | Yes     |
+| `names warning: ONNX Runtime's telemetry cannot be turned off on Windows; see the README's threat model, "Disclosed: a dependency's telemetry"`                                                                                        | Names on, on Windows ("Running in a container", below)                                                                                                                                                                                                                                                                                                                                                                                                                                | Yes     |
+| `{"fatal":{"name":"NameStartupError","code":"…"}}`                                                                                                                                                                                     | Names on, and the name list, a model file or the model is wrong or missing (codes in the [step 4a table](#name-startup-checks))                                                                                                                                                                                                                                                                                                                                                       | No      |
+| `{"fatal":{"name":"…","code":"…"}}`                                                                                                                                                                                                    | Any other error while starting, with the error's name and code (or its stack frames when it has none); for example `{"fatal":{"name":"Error","code":"EADDRINUSE"}}` when the port is already in use (checked 2026-10-14)                                                                                                                                                                                                                                                              | No      |
 
 The plain-`http://` refusal is new since
 2026-10-11: a configuration that sets a key with such a URL, Ollama's
@@ -1815,6 +2018,26 @@ compose file publishes it on the machine's own loopback (`127.0.0.1:3000`),
 which matches running it without Docker. Publish it more widely only when
 something in front of it, such as a private network or a proxy with access
 control, decides who gets through.
+
+**Who can call it** (since 2026-11-30, ADR-052). Reaching the port is
+enough to use the provider's key, unless `PSEUDONYM_GATEWAY_TOKEN` is set.
+With it set, every chat request must send `Authorization: Bearer <token>`:
+in an OpenAI client, set `apiKey` to the token. A request without it gets a
+401 (`invalid_api_key`, "missing or invalid gateway token") before its body
+is read, and nothing is sent to the provider. `GET /health` needs no token.
+Make one with `openssl rand -hex 16` (32 characters, the minimum). It is one
+token for every client, and over plain HTTP it is readable on the network:
+anywhere but loopback, put TLS in front. Started without one, the container
+prints a `client warning` line ([Start-up messages](#start-up-messages)).
+
+**Stopping it** (since 2026-11-30, ADR-053). `docker stop`, or Ctrl+C
+outside a container, does not cut what is running. The gateway prints
+"shutting down on SIGTERM: finishing requests in flight, for at most 8 s",
+refuses new connections, finishes the requests and streams already under
+way, and exits with code 0. Anything still running after 8 s is cut, and
+the exit code is 1; Docker itself would kill it at 10 s. A second Ctrl+C
+exits at once. A long stream from a model on a CPU can take minutes, so
+stopping during one still cuts it.
 
 **What the container insists on.** It runs as an ordinary user, never as
 root. It refuses to start if core dumps are allowed, if a debugger flag is

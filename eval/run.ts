@@ -4,9 +4,10 @@
 // (ADR-021).
 //
 //   npm run eval                          fails if any count differs from the
-//                                         baseline, or the README block is stale
+//                                         baseline, or the results block in
+//                                         docs/results.md is stale
 //   npx tsx eval/run.ts --update          accepts better counts: rewrites the
-//                                         baseline and the README block
+//                                         baseline and the results block
 //   npx tsx eval/run.ts --update --accept "ADR-0xx: why"
 //                                         accepts worse counts or a changed
 //                                         dataset, and records the note
@@ -43,18 +44,19 @@ import {
   echoColumns,
   echoTable,
   overRedactionTable,
-  readmeBlock,
+  resultsBlock,
   scoreTable,
   sentTable,
   shapeTable,
-  withReadmeBlock,
+  withResultsBlock,
 } from './report.js';
 import { percent, score, scoreByTag, type DatasetScore } from './score.js';
 import { PERSONAL_TYPES, SHAPE_TAG, type LabelledCase } from './types.js';
 import { leftoverMutation } from '../scripts/mutation-marker.js';
 
 const BASELINE_PATH = join(import.meta.dirname, 'baseline.json');
-const README_PATH = join(import.meta.dirname, '..', 'README.md');
+// The tables live there, not in the README, since ADR-055.
+const RESULTS_PATH = join(import.meta.dirname, '..', 'docs', 'results.md');
 
 // Never measure, or write a baseline, while a source file may be mutated.
 const refusal = leftoverMutation(join(import.meta.dirname, '..'), process.env);
@@ -156,7 +158,7 @@ write(sentTable(generatedSent, heldOutSent, previous?.knownFailing));
 write();
 
 const now: Measurement = {
-  // The UTC date, and the README says so: a run before 05:30 in India
+  // The UTC date, and the results page says so: a run before 05:30 in India
   // records the day before.
   date: new Date().toISOString().slice(0, 10),
   generated: { score: generated, seed: GENERATED_SEED, echo: generatedEcho, sent: generatedSent },
@@ -178,7 +180,7 @@ if (mismatches.length > 0) {
   process.exit(1);
 }
 
-const readme = readFileSync(README_PATH, 'utf8');
+const page = readFileSync(RESULTS_PATH, 'utf8');
 
 if (update) {
   // nextBaseline refuses a worse count or a changed dataset without a note.
@@ -191,13 +193,13 @@ if (update) {
     process.exit(1);
   }
   writeFileSync(BASELINE_PATH, `${JSON.stringify(next, null, 2)}\n`);
-  const updated = withReadmeBlock(readme, readmeBlock(next));
+  const updated = withResultsBlock(page, resultsBlock(next));
   if (updated === undefined) {
-    write('README.md has no eval markers; baseline written, README left alone.');
+    write('docs/results.md has no eval markers; baseline written, the page left alone.');
     process.exit(1);
   }
-  writeFileSync(README_PATH, updated);
-  write('Baseline and README block written.');
+  writeFileSync(RESULTS_PATH, updated);
+  write('Baseline and results block written.');
 } else {
   const state = verdict(comparison);
   if (state === 'needs-note') {
@@ -209,9 +211,11 @@ if (update) {
     write('FAIL: better than the baseline. Make it the new floor: npx tsx eval/run.ts --update');
     process.exit(1);
   }
-  if (withReadmeBlock(readme, readmeBlock(previous!)) !== readme) {
-    write('FAIL: the README evaluation block is out of date: npx tsx eval/run.ts --update');
+  if (withResultsBlock(page, resultsBlock(previous!)) !== page) {
+    write(
+      'FAIL: the results block in docs/results.md is out of date: npx tsx eval/run.ts --update',
+    );
     process.exit(1);
   }
-  write('OK: every count matches the baseline, and the README block is current.');
+  write('OK: every count matches the baseline, and the results block is current.');
 }

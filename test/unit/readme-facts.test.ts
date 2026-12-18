@@ -1,8 +1,11 @@
-// The README's numbers that come from the code or from a stored result, read
-// from the README and compared with their source, so that a published
-// number cannot drift from what it describes (bug-log 52: the README said
-// 54 UPI handles for a list of 51, from the day the list was written).
-// The evaluation block is checked by `npm run eval` itself.
+// The published numbers that come from the code or from a stored result,
+// read from the page that states them and compared with their source, so
+// that a published number cannot drift from what it describes (bug-log 52:
+// the README said 54 UPI handles for a list of 51, from the day the list
+// was written). Since ADR-055 most of them live in docs/, moved there from
+// the README word for word; each check reads the page its text is on, so a
+// mutation of that page (scripts/mutations/) is caught by exactly one
+// check. The evaluation block is checked by `npm run eval` itself.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,8 +28,17 @@ import { MAX_GROWTH_RATIO } from '../support/linear-time.js';
 import { assertTextEqualQuietly } from '../support/quiet-text.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
-const RAW_README = readFileSync(join(ROOT, 'README.md'), 'utf8');
-const README = RAW_README.replace(/\s+/g, ' ');
+const raw = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
+/** A published page with every run of whitespace made one space. */
+const page = (path: string): string => raw(path).replace(/\s+/g, ' ');
+
+const RAW_README = raw('README.md');
+const README = page('README.md');
+const RESULTS = page('docs/results.md');
+const NAMES = page('docs/person-names.md');
+const THREAT = page('docs/threat-model.md');
+const DETECTION = page('docs/detection.md');
+const RUNNING = page('docs/running.md');
 
 /** The status box: the block quote that starts "**Status", as one line. */
 const statusBox = (): string => {
@@ -58,26 +70,26 @@ describe("the README's status box", () => {
   });
 });
 
-/** The number captured by `pattern`'s first group, or NaN if the README lacks it. */
-const numberIn = (pattern: RegExp): number => Number(pattern.exec(README)?.[1]);
+/** The number `pattern`'s first group captures in `text`, or NaN if it is not there. */
+const numberIn = (text: string, pattern: RegExp): number => Number(pattern.exec(text)?.[1]);
 
-describe('the README says what the code does', () => {
+describe('the docs say what the code does', () => {
   it('the number of UPI handles and IFSC bank codes on the lists', () => {
-    expect(numberIn(/list of (\d+) app and bank handles/)).toBe(UPI_HANDLES.size);
-    expect(numberIn(/list of (\d+) \(every bank/)).toBe(IFSC_BANK_CODES.size);
+    expect(numberIn(DETECTION, /list of (\d+) app and bank handles/)).toBe(UPI_HANDLES.size);
+    expect(numberIn(DETECTION, /list of (\d+) \(every bank/)).toBe(IFSC_BANK_CODES.size);
   });
 
   it('how much a stream holds back', () => {
-    expect(numberIn(/holding back at most (\d+) characters/)).toBe(MAX_HELD_BACK);
+    expect(numberIn(README, /holding back at most (\d+) characters/)).toBe(MAX_HELD_BACK);
   });
 
   it('the size limits, as the defaults set them', () => {
     const env = loadEnv({ PSEUDONYM_MODEL: 'm' });
-    expect(numberIn(/bodies over (\d+) KiB/) * 1024).toBe(env.PSEUDONYM_MAX_BODY_BYTES);
-    expect(numberIn(/reads at most (\d+) MiB of a provider's response/) * 1024 ** 2).toBe(
+    expect(numberIn(RUNNING, /bodies over (\d+) KiB/) * 1024).toBe(env.PSEUDONYM_MAX_BODY_BYTES);
+    expect(numberIn(RUNNING, /reads at most (\d+) MiB of a provider's response/) * 1024 ** 2).toBe(
       env.PSEUDONYM_MAX_RESPONSE_BYTES,
     );
-    expect(numberIn(/and at most (\d+) MiB of a streamed one/) * 1024 ** 2).toBe(
+    expect(numberIn(RUNNING, /and at most (\d+) MiB of a streamed one/) * 1024 ** 2).toBe(
       env.PSEUDONYM_MAX_STREAM_BYTES,
     );
   });
@@ -88,28 +100,28 @@ describe('the README says what the code does', () => {
   });
 
   it('the Retry-After sent with a provider 429', () => {
-    expect(numberIn(/`Retry-After: (\d+)`/)).toBe(PROVIDER_RETRY_AFTER_SECONDS);
+    expect(numberIn(RUNNING, /`Retry-After: (\d+)`/)).toBe(PROVIDER_RETRY_AFTER_SECONDS);
   });
 
   it("the safety net's digits and the keyword window", () => {
-    expect(numberIn(/Any other number of (\d+)\+ digits/)).toBe(MIN_NUMBER_DIGITS);
-    expect(numberIn(/naming them within (\d+) characters/)).toBe(CONTEXT_WINDOW);
+    expect(numberIn(DETECTION, /Any other number of (\d+)\+ digits/)).toBe(MIN_NUMBER_DIGITS);
+    expect(numberIn(DETECTION, /naming them within (\d+) characters/)).toBe(CONTEXT_WINDOW);
   });
 
   // ADR-049: these two were pinned nowhere, so the class C ruling ("already
   // pinned once") did not cover them.
   it("the timing tests' growth limit", () => {
-    expect(numberIn(/fails if the time grows (\d+) times or more/)).toBe(MAX_GROWTH_RATIO);
+    expect(numberIn(RUNNING, /fails if the time grows (\d+) times or more/)).toBe(MAX_GROWTH_RATIO);
   });
 
   it("CI's coverage threshold, as vitest.config.ts sets it", () => {
     const coverage = vitestConfig.test?.coverage as { thresholds?: unknown } | undefined;
     expect(coverage?.thresholds).toEqual({ 100: true });
-    expect(README).toContain('fails below 100% of lines, branches, functions and statements');
+    expect(RUNNING).toContain('fails below 100% of lines, branches, functions and statements');
   });
 
   it("the name detector's default timeout", () => {
-    expect(numberIn(/The timeout's default, (\d+) s/) * 1000).toBe(NAMES_TIMEOUT_MS_DEFAULT);
+    expect(numberIn(NAMES, /The timeout's default, (\d+) s/) * 1000).toBe(NAMES_TIMEOUT_MS_DEFAULT);
   });
 
   // The download is every pinned file, the model file only one of them: the
@@ -121,7 +133,7 @@ describe('the README says what the code does', () => {
     const total = NAME_MODEL.files.reduce((sum, file) => sum + file.bytes, 0);
     const model = NAME_MODEL.files.find((file) => file.path.endsWith('.onnx'))!;
     expect(NAME_MODEL.files).toHaveLength(4);
-    expect(README).toContain(
+    expect(NAMES).toContain(
       `(four files, ${mb(total)} MB, of which the model file is ${mb(model.bytes)} MB)`,
     );
   });
@@ -131,8 +143,8 @@ describe('the README says what the code does', () => {
 // `npm run eval:names`), read from the baseline that check compares with.
 // Not checked here, because no stored file holds them: the AVX-512 column
 // (502, 934, 662/934) and the held-out 41 of 45.
-describe('the README says what the names baseline stored', () => {
-  const baseline = JSON.parse(readFileSync(join(ROOT, 'eval', 'names-baseline.json'), 'utf8')) as {
+describe('the docs say what the names baseline stored', () => {
+  const baseline = JSON.parse(raw('eval/names-baseline.json')) as {
     dataset: { messages: number };
     detections: number;
     metrics: Metrics;
@@ -145,49 +157,72 @@ describe('the README says what the names baseline stored', () => {
 
   it('names found on the generated set', () => {
     const { hit, of } = m.recall;
-    expect(README).toContain(`**${hit}/${of} (${pct(m.recall)})**`);
     expect(README).toContain(`${hit} of ${of} names (${pct(m.recall)})`);
-    expect(README).toContain(`| Names found (${of}) | ${hit} (${pct(m.recall)})`);
-    expect(README).toContain(`| **B and F together** | **${hit} (${pct(m.recall)})**`);
-    expect(README).toContain(`with names on, ${hit} are found`);
-    expect(README).toContain(`miss: ${of - hit} of ${of} on the generated set`);
+    expect(RESULTS).toContain(`**${hit}/${of} (${pct(m.recall)})**`);
+    expect(RESULTS).toContain(`| **B and F together** | **${hit} (${pct(m.recall)})**`);
+    expect(RESULTS).toContain(`with names on, ${hit} are found`);
+    expect(NAMES).toContain(`| Names found (${of}) | ${hit} (${pct(m.recall)})`);
+    expect(THREAT).toContain(`miss: ${of - hit} of ${of} on the generated set`);
   });
 
   it('precision, detections and false positives', () => {
     const { hit, of } = m.precision;
     expect(of).toBe(baseline.detections);
-    expect(README).toContain(`${hit}/${of} (${pct(m.precision)})`);
-    expect(README).toContain(`| Detections, precision | ${of}, ${pct(m.precision)}`);
-    expect(README).toContain(`one detection in ${of}`);
-    expect(README).toContain(`about ${fp} words in 1,000`);
-    expect(README).toContain(`**${fp}**`);
+    expect(RESULTS).toContain(`${hit}/${of} (${pct(m.precision)})`);
+    expect(RESULTS).toContain(`**${fp}**`);
+    expect(NAMES).toContain(`| Detections, precision | ${of}, ${pct(m.precision)}`);
+    expect(NAMES).toContain(`one detection in ${of}`);
+    expect(NAMES).toContain(`about ${fp} words in 1,000`);
   });
 
   it('the main cases, lower-case names and the message count', () => {
-    expect(README).toContain(`| Main cases, PERSON | ${m.main.hit}/${m.main.of}`);
+    expect(NAMES).toContain(`| Main cases, PERSON | ${m.main.hit}/${m.main.of}`);
     const lower = m.rows['name-form:lower']!;
-    expect(README).toContain(`names in all lower case (${lower.hit} of ${lower.of} found`);
-    expect(README).toContain(
+    expect(NAMES).toContain(`names in all lower case (${lower.hit} of ${lower.of} found`);
+    expect(NAMES).toContain(
       `sends the ${baseline.dataset.messages.toLocaleString('en-US')} measured messages`,
     );
   });
 });
 
-// The threat model's free-tier figures: how many labelled personal values
-// the generated main cases send as written with names off (ADR-040), read
-// from the baseline `npm run eval` compares with. The stored sent count is
-// a total per part, not per type, so the split into names and the rest is
-// checked two ways: every PERSON value is missed by detection (so none is
-// redacted, and all are among those sent), and the rest of the sent count
-// equals the other types' values that detection left unredacted.
-describe('the README says what the evaluation baseline stored', () => {
-  const baseline = JSON.parse(readFileSync(join(ROOT, 'eval', 'baseline.json'), 'utf8')) as {
+interface TypeCounts {
+  values: number;
+  redacted: number;
+  missed: number;
+}
+
+// The values of every type but PERSON, and how many of them were not
+// redacted whole (missed, or only partly redacted).
+const otherThanNames = (
+  types: Record<string, TypeCounts>,
+): { values: number; notRedacted: number } =>
+  Object.entries(types)
+    .filter(([type]) => type !== 'PERSON')
+    .reduce(
+      (sum, [, t]) => ({
+        values: sum.values + t.values,
+        notRedacted: sum.notRedacted + t.values - t.redacted,
+      }),
+      { values: 0, notRedacted: 0 },
+    );
+
+// The threat model's free-tier figures, and the README's headline table:
+// how many labelled personal values are sent as written, or not redacted,
+// with names off (ADR-040), read from the baseline `npm run eval` compares
+// with. The stored sent count is a total per part, not per type, so the
+// split into names and the rest is checked two ways: every PERSON value is
+// missed by detection (so none is redacted, and all are among those sent),
+// and the rest of the sent count equals the other types' values that
+// detection left unredacted.
+describe('the docs say what the evaluation baseline stored', () => {
+  const baseline = JSON.parse(raw('eval/baseline.json')) as {
     measuredOn: string;
     generated: {
       cases: number;
-      types: Record<string, { values: number; redacted: number; missed: number }>;
+      types: Record<string, TypeCounts>;
       sent: Record<string, { values: number; sent: number }>;
     };
+    heldOut: { cases: number; types: Record<string, TypeCounts> };
   };
   const { cases, types, sent } = baseline.generated;
   const main = sent.main!;
@@ -195,31 +230,49 @@ describe('the README says what the evaluation baseline stored', () => {
   const n = (x: number): string => x.toLocaleString('en-US');
 
   it('the number of main cases', () => {
-    expect(README).toContain(`**${n(cases)} main cases**`);
+    expect(RESULTS).toContain(`**${n(cases)} main cases**`);
   });
 
   it('values sent as written in the main cases, names off', () => {
-    expect(README).toContain(
+    expect(THREAT).toContain(
       `${n(main.sent)} of ${n(main.values)} labelled personal values are sent as written`,
     );
-    expect(README).toContain(`(the results block above, ${baseline.measuredOn})`);
+    expect(THREAT).toContain(
+      `([Measured results](results.md#the-evaluation), ${baseline.measuredOn})`,
+    );
   });
 
   it('every person name among them, and the rest', () => {
     expect(names.missed).toBe(names.values);
-    expect(README).toContain(`all ${n(names.values)} person names`);
+    expect(THREAT).toContain(`all ${n(names.values)} person names`);
     const otherSent = main.sent - names.values;
-    const otherValues = main.values - names.values;
-    const otherUnredacted = Object.entries(types)
-      .filter(([type]) => type !== 'PERSON')
-      .reduce((sum, [, t]) => sum + t.values - t.redacted, 0);
-    expect(otherSent).toBe(otherUnredacted);
-    expect(README).toContain(`${n(otherSent)} of the other ${n(otherValues)} values`);
+    const other = otherThanNames(types);
+    expect(otherSent).toBe(other.notRedacted);
+    expect(THREAT).toContain(`${n(otherSent)} of the other ${n(other.values)} values`);
+  });
+
+  // The headline table (ADR-055): both datasets, names off, from the same
+  // stored counts. Held-out counts are per type only; nothing of the file.
+  it("the README's headline table", () => {
+    const held = baseline.heldOut;
+    const generatedOther = otherThanNames(types);
+    const heldOther = otherThanNames(held.types);
+    const heldNames = held.types.PERSON!;
+    expect(README).toContain(`Measured by \`npm run eval\` on ${baseline.measuredOn}`);
+    expect(README).toContain(
+      `| Generated set, ${n(cases)} main cases | Held-out set, ${n(held.cases)} cases |`,
+    );
+    expect(README).toContain(
+      `| Personal values other than names, not fully redacted | ${n(generatedOther.notRedacted)} of ${n(generatedOther.values)} | ${n(heldOther.notRedacted)} of ${n(heldOther.values)} |`,
+    );
+    expect(README).toContain(
+      `| Person names, not redacted | ${n(names.values - names.redacted)} of ${n(names.values)} | ${n(heldNames.values - heldNames.redacted)} of ${n(heldNames.values)} |`,
+    );
   });
 });
 
-describe('the README says what the model measurement stored', () => {
-  const stored = JSON.parse(readFileSync(join(ROOT, 'eval', 'model-rewrites.json'), 'utf8')) as {
+describe('the results page says what the model measurement stored', () => {
+  const stored = JSON.parse(raw('eval/model-rewrites.json')) as {
     model: string;
     tasks: unknown[];
     totals: Record<'on' | 'off', Record<string, number>>;
@@ -233,15 +286,15 @@ describe('the README says what the model measurement stored', () => {
     ] as const) {
       const t = stored.totals[condition]!;
       const row = `| ${label} | ${t.values} | ${t.restored} | ${t.held} | ${t.rewritten} | ${t.dropped} | ${t.invented} |`;
-      expect(README.replace(/ +/g, ' ')).toContain(row);
+      expect(RESULTS).toContain(row);
     }
   });
 
   it('its size, model and decision', () => {
-    expect(README).toContain(
+    expect(RESULTS).toContain(
       `**${stored.tasks.length} tasks, ${stored.totals.on!.values} values per setting, one run**`,
     );
-    expect(README).toContain(`\`${stored.model}\``);
+    expect(RESULTS).toContain(`\`${stored.model}\``);
     expect(stored.decision).toBe('off');
   });
 });
@@ -258,8 +311,7 @@ describe("the README's demo recording", () => {
   interface Body {
     messages: { role: string; content: string }[];
   }
-  const body = (path: string): Body =>
-    JSON.parse(readFileSync(join(ROOT, 'test', 'fixtures', path), 'utf8')) as Body;
+  const body = (path: string): Body => JSON.parse(raw(join('test', 'fixtures', path))) as Body;
   const demo = body('demo-request.json');
   const recordedRequest = body('gemini-7b/attempt-8/e1.request.json');
   const recordedSent = body('gemini-7b/attempt-8/e1.sent.json');

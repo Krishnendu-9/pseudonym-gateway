@@ -12,68 +12,84 @@
 // the error the manual had, the model file's size given as the download's.
 // R16 (added 2026-10-16, ADR-049): sizes are costs and round up, so the
 // download is 181.5 MB; R16 writes the nearest-rounded 181.4 back.
+// Since 2026-12-01 (ADR-055) most of these figures are in docs/, moved
+// there from the README word for word: each mutation names the page its
+// text is on now. R14 to R16 target the person-names page's install
+// section, the one place that states the download (its line breaks
+// differ from the README's old sentence).
 
 import type { Mutation } from '../mutate.js';
 
-const README = 'README.md';
 const TESTS = ['test/unit/readme-facts.test.ts'];
+const RESULTS = 'docs/results.md';
+const NAMES = 'docs/person-names.md';
+const THREAT = 'docs/threat-model.md';
+const DETECTION = 'docs/detection.md';
+const RUNNING = 'docs/running.md';
 
-const readme = (id: string, what: string, find: string, replace: string): Mutation => ({
-  id,
-  what,
-  file: README,
-  tests: TESTS,
-  find,
-  replace,
-});
+const onPage =
+  (file: string) =>
+  (id: string, what: string, find: string, replace: string): Mutation => ({
+    id,
+    what,
+    file,
+    tests: TESTS,
+    find,
+    replace,
+  });
+const results = onPage(RESULTS);
+const names = onPage(NAMES);
+const threat = onPage(THREAT);
+const detection = onPage(DETECTION);
+const running = onPage(RUNNING);
 
 export const MUTATIONS: readonly Mutation[] = [
-  readme('R1', 'the README says Retry-After 31', '`Retry-After: 30`', '`Retry-After: 31`'),
-  readme(
+  running('R1', 'the docs say Retry-After 31', '`Retry-After: 30`', '`Retry-After: 31`'),
+  detection(
     'R2',
-    'the README says the safety net needs 10 digits',
+    'the docs say the safety net needs 10 digits',
     '| Any other number of 9+ digits ',
     '| Any other number of 10+ digits',
   ),
-  readme(
+  detection(
     'R3',
-    'the README says the keyword window is 41 characters',
+    'the docs say the keyword window is 41 characters',
     'naming them within 40 characters, before or after',
     'naming them within 41 characters, before or after',
   ),
-  readme(
+  names(
     'R4',
-    "the README says the names timeout's default is 203 s",
+    "the docs say the names timeout's default is 203 s",
     "The timeout's default, 202 s, is",
     "The timeout's default, 203 s, is",
   ),
-  readme(
+  results(
     'R5',
-    'the README says 502 of 612 names on the generated set',
+    'the results page says 502 of 612 names on the generated set',
     '| **501/612 (81.8%)** |',
     '| **502/612 (82.0%)** |',
   ),
-  readme(
+  names(
     'R6',
-    'the README says 5.84 false positives per 1,000 words',
+    'the docs say 5.84 false positives per 1,000 words',
     'about 5.85 words in 1,000',
     'about 5.84 words in 1,000',
   ),
-  readme(
+  names(
     'R7',
-    'the README says 4 of 59 lower-case names were found',
+    'the docs say 4 of 59 lower-case names were found',
     '(3 of 59 found, 2026-10-03)',
     '(4 of 59 found, 2026-10-03)',
   ),
-  readme(
+  names(
     'R8',
-    'the README says 146 of 153 names in the main cases',
+    'the docs say 146 of 153 names in the main cases',
     '| Main cases, PERSON              | 145/153             |',
     '| Main cases, PERSON              | 146/153             |',
   ),
-  readme(
+  names(
     'R9',
-    'the status box says one detection in 934',
+    'the docs say one detection in 934',
     'differs by one detection in 933, one',
     'differs by one detection in 934, one',
   ),
@@ -85,29 +101,29 @@ export const MUTATIONS: readonly Mutation[] = [
     find: '"recall": {\n      "hit": 501,',
     replace: '"recall": {\n      "hit": 500,',
   },
-  readme(
+  threat(
     'R10',
-    'the README says 199 of 1,683 values are sent',
+    'the threat model says 199 of 1,683 values are sent',
     'names off, the default, 198 of 1,683',
     'names off, the default, 199 of 1,683',
   ),
-  readme(
+  threat(
     'R11',
-    'the README says all 152 person names are sent',
+    'the threat model says all 152 person names are sent',
     'all 153 person names, and',
     'all 152 person names, and',
   ),
-  readme(
+  threat(
     'R12',
-    'the README says 46 of the other values are sent',
+    'the threat model says 46 of the other values are sent',
     '45 of the other 1,530 values',
     '46 of the other 1,530 values',
   ),
-  readme(
+  threat(
     'R13',
-    'the README dates the results block a day later',
-    '(the results block above, 2026-10-06)',
-    '(the results block above, 2026-10-07)',
+    'the threat model dates the results a day later',
+    '(results.md#the-evaluation), 2026-10-06)',
+    '(results.md#the-evaluation), 2026-10-07)',
   ),
   {
     id: 'E1',
@@ -133,24 +149,59 @@ export const MUTATIONS: readonly Mutation[] = [
     find: '"CARD": {\n        "values": 153,\n        "redacted": 150,',
     replace: '"CARD": {\n        "values": 153,\n        "redacted": 151,',
   },
-  readme(
+  names(
     'R14',
-    "the README gives the model file's size as the download's",
-    '181.5 MB, of which the model file is 178.5 MB)',
-    '178.5 MB, of which the model file is 178.5 MB)',
+    "the docs give the model file's size as the download's",
+    '181.5 MB, of\n  which the model file is 178.5 MB)',
+    '178.5 MB, of\n  which the model file is 178.5 MB)',
   ),
-  readme(
+  names(
     'R15',
-    "the README gives the download's size as the model file's",
-    '181.5 MB, of which the model file is 178.5 MB)',
-    '181.5 MB, of which the model file is 181.5 MB)',
+    "the docs give the download's size as the model file's",
+    '181.5 MB, of\n  which the model file is 178.5 MB)',
+    '181.5 MB, of\n  which the model file is 181.5 MB)',
   ),
-  readme(
+  names(
     'R16',
-    'the README rounds the download to the nearest (181.4), not up (ADR-049)',
-    '181.5 MB, of which the model file is 178.5 MB)',
-    '181.4 MB, of which the model file is 178.5 MB)',
+    'the docs round the download to the nearest (181.4), not up (ADR-049)',
+    '181.5 MB, of\n  which the model file is 178.5 MB)',
+    '181.4 MB, of\n  which the model file is 178.5 MB)',
   ),
+  // Added 2026-12-01 (ADR-055): the README's headline table, read from the
+  // same baseline. T1 to T3 change the README; E4 changes the stored
+  // held-out counts, so the README no longer matches them.
+  {
+    id: 'T1',
+    what: 'the README says 46 of 1,530 generated values are not fully redacted',
+    file: 'README.md',
+    tests: TESTS,
+    find: '| 45 of 1,530 ',
+    replace: '| 46 of 1,530 ',
+  },
+  {
+    id: 'T2',
+    what: 'the README says 7 of 73 held-out values are not fully redacted',
+    file: 'README.md',
+    tests: TESTS,
+    find: '| 8 of 73 ',
+    replace: '| 7 of 73 ',
+  },
+  {
+    id: 'T3',
+    what: 'the README says 44 of 45 held-out names are not redacted',
+    file: 'README.md',
+    tests: TESTS,
+    find: '| 45 of 45 ',
+    replace: '| 44 of 45 ',
+  },
+  {
+    id: 'E4',
+    what: 'the stored baseline says one more held-out card was redacted',
+    file: 'eval/baseline.json',
+    tests: TESTS,
+    find: '"CARD": {\n        "values": 7,\n        "redacted": 4,',
+    replace: '"CARD": {\n        "values": 7,\n        "redacted": 5,',
+  },
   {
     id: 'M1',
     what: 'the pinned tokenizer.json is 2 MB smaller',

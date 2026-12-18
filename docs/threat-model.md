@@ -1,14 +1,117 @@
-# Threat model: detail
+# Threat model
 
-The detail behind the README's
-[Threat model (summary)](../README.md#threat-model-summary), moved here
-from the README on 2026-10-14 so that the README stays short. What
-Pseudonym protects against, what it does not, Google's free tier and what
-the logs contain stay in the README; the entries below are the README's
-text as it stood then, with only their links changed to work from this
-folder, except "Restoration safety: known gaps", written here on
-2026-10-16. The decision behind each part, and what was measured for it, is
-in the [decision record](decisions.md).
+What Pseudonym protects against, what it does not, and why. The README
+keeps a summary. The first three sections moved here from the README on
+2026-12-01 so that the README stays short
+([ADR-055](decisions.md#adr-055)); the rest moved on 2026-10-14, except
+"Restoration safety: known gaps", written here on 2026-10-16. The text is
+the README's as it stood then; only its links, and a word where "above" no
+longer pointed at the right thing, were changed. The decision behind each
+part, and what was measured for it, is in the
+[decision record](decisions.md).
+
+## What it protects against, and what it does not
+
+**Protects against:** the AI provider seeing detected personal values, and
+provider-side logging or training on them.
+
+**Does not protect against:** values the detectors miss (today that includes
+every person's name with names off, the default, and with names on the names the model and the list miss: 111 of 612 on the generated set, 4 of 45 on the held-out one (2026-10-03, [ADR-035](decisions.md#adr-035)), an IFSC code with an unknown bank code and no keyword nearby, any secret with neither a known format
+nor a keyword directly before it, a UPI ID at an unknown handle with no
+keyword nearby, a passport number, voter ID or date of birth with no
+keyword nearby, a number split across two messages, an IP address inside a host name, the part of an email
+address before a `/`, `=` or `?` in its local part, a secret after a
+credential word and a placeholder-shaped text with a space in it, numbers
+written as words or with letters for digits, postal addresses and vehicle
+numbers);
+anything your application
+logs before
+calling Pseudonym; a compromised Pseudonym host; prompt injection that
+manipulates answers (only the URL-exfiltration path is mitigated);
+unsupported content types, if the rejection of them is bypassed. The
+URL-exfiltration mitigation has known gaps, all in plain text that no
+client fetches on its own:
+[Restoration safety: known gaps](#restoration-safety-known-gaps).
+
+**Google's free tier.** Gemini's API terms for the Unpaid Services say that
+Google uses the content submitted "to provide, improve, and develop Google
+products" and that "human reviewers may read, annotate, and process your
+API input and output" (terms last modified 2026-04-28, read 2026-10-07),
+and they ask: "Do not submit sensitive, confidential, or personal
+information to the Unpaid Services" (as read on 2026-10-11). Pseudonym
+narrows that exposure to the values it detects; it does not remove it.
+In the generated main cases with names off, the default, 198 of 1,683
+labelled personal values are sent as written: all 153 person names, and
+45 of the other 1,530 values ([Measured results](results.md#the-evaluation), 2026-10-06). In
+the held-out set, 8 of the 73 values other than names (10.9%) are not
+redacted at all, in the same block. That
+gap is why the figures are published, per type, rather than a claim that
+nothing personal leaves. Names are off by default because they failed the
+speed and false-positive limits set before measuring, not because the gap
+is small: with them off, every name goes to Google as written. An operator
+using the free tier either switches them on, with their measured cost and
+the names they still miss, or accepts that every name is sent
+([ADR-035](decisions.md#adr-035),
+[ADR-040](decisions.md#adr-040),
+[ADR-041](decisions.md#adr-041)).
+
+## Who can call it
+
+**Who can call it.** By default the gateway authenticates no one: anyone
+who can reach its port sends requests with the provider's key, using the
+operator's quota, and with names on can fill the name queue. They cannot
+read another request's values (the mapping lives for one request). Set
+`PSEUDONYM_GATEWAY_TOKEN` and every chat request must carry
+`Authorization: Bearer <token>`, which is what an OpenAI client sends as
+its `apiKey`; one without it gets a 401 before its body is read. It is one
+token shared by every client, not per-client keys, and over plain HTTP it
+travels in clear: off loopback, put TLS in front. Started without a token
+on an address other machines may reach, the gateway says so
+([ADR-052](decisions.md#adr-052)).
+
+## The policy: blocked and allowed types
+
+Everything above assumes the default policy, which redacts every detected
+type. An operator can change it ([ADR-057](decisions.md#adr-057)):
+
+- **Allowed types and values are outside the promise.** They are sent as
+  written, by the operator's choice. Allowing one type is not meant to
+  let another through: another type's detection over an allowed value
+  still wins, and a long number inside an allowed value with letters in
+  it is still redacted. A no-leak test checks exactly that, once per
+  allowed type (`no-leak-policy.test.ts`, since 2026-12-18). A value of
+  another type that the detectors miss inside an allowed value is sent
+  with it, as it would be anywhere else.
+- **A block is only as good as detection.** A blocked type that the
+  detectors miss is sent, redacted or not, exactly as without the
+  policy: blocking adds no detection. A false positive refuses a request
+  that held no such value.
+- **A refusal tells the client which types were found.** The client sent
+  the text, so it learns nothing it did not have, but anything that sees
+  the 422 (a proxy, the client's own logs) learns that a value of that
+  type was in the request.
+
+## Metrics
+
+Off by default ([ADR-058](decisions.md#adr-058)). With
+`PSEUDONYM_METRICS=true`, `GET /metrics` holds counts and timings only:
+no value, and no label taken from a request. It is still a side channel.
+On a quiet gateway, a count per type that moves by one at a known time
+can say that a request held, say, an Aadhaar number, and the timings say
+roughly how long it was. So it is behind the client token when one is
+set, and the gateway warns at start-up when anyone who can reach the
+port could read it.
+
+## What the logs contain
+
+Logs contain the method, route, status and timing of each request, never a
+body, a URL or an error message. Two kinds of line add numbers and nothing
+else: an empty answer from the provider (one line each), and fields the
+provider sent that Pseudonym drops. For Gemini's `extra_content` that is
+how many there were and each thought signature's length, never the
+signature itself ([ADR-041](decisions.md#adr-041), section 15). A
+request the policy refuses is logged with the names of the blocked types
+found, never a value ([ADR-057](decisions.md#adr-057)).
 
 ## Inside Pseudonym
 

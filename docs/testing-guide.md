@@ -224,7 +224,12 @@ reports success on files it never read):
   Still checked by nothing: the AVX-512 column (502, 934, 662/934) and the
   held-out 41 of 45, which no stored file holds; every other figure is a
   dated observation, and the README says so where the first number
-  appears.
+  appears. Since 2026-12-01 (ADR-055) most of these figures are in
+  `docs/` (results, person names, threat model, detection, running),
+  moved there word for word; each check reads the page its text is on,
+  and the mutations name that page. The same date added the README's
+  headline table, computed from `eval/baseline.json` (mutations T1 to T3
+  and E4).
 
 ## Ground rules for every test in this repo
 
@@ -940,7 +945,7 @@ fail.
 
 ```powershell
 npm run eval                 # both datasets against eval/baseline.json; fails on any difference
-npx tsx eval/run.ts --update     # accept better counts: rewrites the baseline and the README block
+npx tsx eval/run.ts --update     # accept better counts: rewrites the baseline and the results block (docs/results.md since ADR-055)
 npx tsx eval/run.ts --update --accept "ADR-0xx: why"    # accept worse counts or a changed dataset
 npx tsx eval/run.ts --update --with-held-out            # first measurement of the held-out set
 npm run eval:lint            # check eval/held-out.txt: case id, line, rule; then counts
@@ -4460,3 +4465,356 @@ G1 puts the old `NODE_ENV` rule back and is caught by 5 tests, the
   2026-10-10, corrected 2026-10-15. Every push since 38478cf's started the
   step. What is new on 2026-10-15 is that a result was read: 40 of 40, in
   the run for c201488 (above).
+
+## Review follow-ups (2026-11-30, ADR-051 to ADR-053, bug-logs 77 and 78)
+
+Three changes from a review, each with its own tests and mutation list,
+plus one small fix: `PORT` above 65535 is refused at start-up
+(`env.test.ts`, "rejects PORT=65536", which failed before the change, and
+"accepts the highest TCP port, 65535").
+
+### Redirects are never followed (ADR-051)
+
+- `ollama.test.ts`, "a redirect is never followed": a mock provider
+  answers 301, 302, 303, 307 or 308 with a `Location` pointing at a second
+  mock. Both calls must fail as `unavailable`, and the second mock must
+  receive nothing.
+- **Shown failing before the change:** all five, "expected a
+  ProviderError": the redirect was followed and the second mock's answer
+  came back as the provider's.
+- **Mutations** (`scripts/mutations/redirects.ts`, against
+  `ollama.test.ts`, 115 tests): RD1 (follow redirects again) 5 of 115; RD2
+  (`redirect: 'manual'`, which fails as `http` with the redirect's status)
+  5 of 115. 2 of 2 caught.
+
+### The client token (ADR-052)
+
+- `test/unit/gateway/client-token.test.ts`: the header rule (scheme in any
+  case, one or more spaces, nothing after the token but spaces), and the
+  401's exact body and header.
+- `test/integration/client-token.test.ts`, the real server: served with the
+  token, non-streamed and streamed; 401 with no header, a wrong token or
+  another scheme, and the provider never called; 401, not 400, 413 or 415,
+  for a body that is invalid JSON, over the limit, or of a type never
+  parsed; `/health` open; neither a right nor a wrong token in any log
+  line, and the provider sent its own key, never the token; with no token
+  set, requests served whatever header they carry.
+- `env.test.ts`: the token's format, and `isLoopbackListenHost`;
+  `wiring.test.ts`: the token reaches the server from its own variable, and
+  the start-up warning.
+- The tests were written with the code, so the mutations are what shows
+  they can fail. **Mutations** (`scripts/mutations/client-token.ts`, the
+  four files, 140 tests):
+
+| Id   | Mutation                                             | Failed    |
+| ---- | ---------------------------------------------------- | --------- |
+| CT1  | the server never refuses a request                   | 9 of 140  |
+| CT2  | any bearer token is accepted                         | 6 of 140  |
+| CT3  | a request with no usable token is accepted           | 17 of 140 |
+| CT4  | the scheme must be written in lower case             | 8 of 140  |
+| CT5  | anything after the token is ignored                  | 1 of 140  |
+| CT6  | the token is checked after the body is parsed        | 3 of 140  |
+| CT7  | the token never reaches the server                   | 1 of 140  |
+| CT8  | the provider's key is used as the client token       | 1 of 140  |
+| CT9  | a token of any length is accepted at start-up        | 1 of 140  |
+| CT10 | the warning is printed on loopback instead of off it | 2 of 140  |
+| CT11 | `::1` is not recognised as loopback                  | 2 of 140  |
+| CT12 | the 401 carries no WWW-Authenticate                  | 4 of 140  |
+
+12 of 12 caught. The first hygiene run found a public address typed in a
+new test row (bug-log 77).
+
+### The shutdown drain (ADR-053)
+
+- `test/unit/shutdown.test.ts`: the handler with fakes (the line it
+  writes, exit 0 after a drain, exit 1 at the 8 s deadline and not before,
+  no deadline left after a drain that ended in time, a second signal, a
+  failing close, the idle sweep every 100 ms that stops with the drain),
+  and two tests on a real gateway listening on a port: a request and a
+  stream already running when the signal arrives are answered in full,
+  a new connection is refused, and the drain ends in exit 0.
+- **The first version hung** on the real-server tests (bug-log 78): the
+  client's keep-alive connection held `close()` open.
+- **Mutations** (`scripts/mutations/shutdown.ts`, 9 tests): SD1 (a second
+  signal ignored) 1, SD2 (exit 0 at the deadline) 1, SD3 (the deadline
+  left running) 2, SD4 (exit 0 on a failing close) 1, SD5 (no idle sweep,
+  the code as first written) 3, in 69 s, since the server never closes and
+  each real-server test's `afterEach` times out, SD6 (the sweep never
+  stopped) 1, SD7 (the deadline set to Docker's 10 s) 1. 7 of 7 caught.
+- **Not tested:** `main.ts`'s wiring of the handler (excluded from
+  coverage, as before), and an exit while the name model is mid-call
+  (ADR-053, consequences).
+
+### The gate for these changes
+
+On this machine's Node 26.13.0: typecheck, lint, format check, `npm test`
+3,532 passed and 1 skipped (the `.nvmrc`-only digit-table check) of 3,533
+in 133 files, coverage 3,440 passed and 1 skipped in 116 files at 100%
+(4,694 statements, 2,409 branches, 1,254 functions, 3,946 lines), and
+`npm run eval` OK. `npm test` run again with the Node in `.nvmrc`,
+22.23.3, called by its path: 3,533 of 3,533 in 133 files.
+
+## A policy per type (2026-12-01, ADR-057, bug-log 80)
+
+Blocked types refuse the request; allowed types and values are sent as
+written. With neither variable set nothing changes, which `npm run eval`
+confirms: every count matched the baseline after the change.
+
+- `test/unit/redaction/policy.test.ts`: both variables parsed strictly
+  (an unknown type or action, a type twice, a missing value, an empty
+  entry all refused; an empty variable has no entries; an IPv6 value
+  split at the first colon only), the policy built from them with each
+  value keyed by its value key, and the blocked types in priority order.
+- `test/unit/detection/detect-policy.test.ts`: an allowed type is not
+  reported and costs no other type its detection; an email that is also a
+  UPI ID stays a UPI ID with emails allowed; a long number inside an
+  allowed email or UPI ID is still the safety net's (bug-log 80); an
+  allowed value of digits alone (an 11-digit IPv4 address, a card, an
+  Aadhaar number, each one the safety net would take on its own) is kept
+  from it; `NUMBER` allowed turns the safety net off. A Verhoeff-valid
+  number is built at run time and compared only as types and offsets.
+- `test/unit/redaction/redact-policy.test.ts`: allowed values matched by
+  value key (a phone written two ways, an email in another case), not
+  when longer or detected as another type; a block throws before anything
+  is assigned; an allowed value is checked before a block; a typed
+  placeholder is never a blocked value.
+- `test/unit/gateway/redact-request-policy.test.ts`: every blocked type
+  in the history and `stop`, once each, in priority order; a blocked type
+  in an old message still refuses.
+- `errors.test.ts`, `env.test.ts`, `wiring.test.ts`: the 422's body and
+  what is logged; start-up refusals naming the variable, never the value
+  (`PERSON` with names off, `PERSON:allow`); the policy reaching the
+  server and the start-up summary, which counts values and never shows
+  them.
+- `test/integration/policy.test.ts`, the real server: a blocked type is
+  a 422 with the provider never called, streamed or not, and no value in
+  the response or any log line; allowed types and values reach the
+  provider as written and nothing else does; no policy, as before.
+- **Found while writing it:** bug-log 80. The first version kept every
+  allowed value from the safety net, so with emails allowed an Aadhaar
+  number written inside an address was sent. A check run of `detect()`
+  found it before any test was written.
+- **Mutations** (`scripts/mutations/policy.ts`, the eight files above).
+  Every find string was checked to occur exactly once, as were all 297
+  find strings across `scripts/mutations/` after the change
+  (`option3-4b.ts` O3 was updated: it moves the lines this change added
+  to). **First run: 15 of 16 caught. PO9 survived** (bug-log 82): its
+  test used a UPI ID as a value that is "also" an email, which it never
+  is, so nothing could fail. The test now uses an IPv4 address that is
+  also a valid mobile number. **Second run, 223 tests:**
+
+| Id   | Mutation                                                 | Failed   |
+| ---- | -------------------------------------------------------- | -------- |
+| PO1  | the policy never reaches redaction                       | 6 of 223 |
+| PO2  | a blocked type is redacted instead                       | 9 of 223 |
+| PO3  | allowed values are ignored                               | 4 of 223 |
+| PO4  | allowed values are compared as written, not by value key | 2 of 223 |
+| PO5  | only the first blocked message's types are named         | 3 of 223 |
+| PO6  | a blocked request is sent without its blocked messages   | 6 of 223 |
+| PO7  | every allowed value is kept from the safety net (bug 80) | 2 of 223 |
+| PO8  | no allowed value is kept from the safety net             | 3 of 223 |
+| PO9  | an allowed value drops a detection with exactly its span | 1 of 223 |
+| PO10 | NUMBER allowed leaves the safety net on                  | 1 of 223 |
+| PO11 | allowed types are detected anyway                        | 9 of 223 |
+| PO12 | a PERSON policy starts with names off                    | 2 of 223 |
+| PO13 | PERSON:allow starts with names on                        | 1 of 223 |
+| PO14 | a type listed twice is accepted (the last one wins)      | 3 of 223 |
+| PO15 | the 422 does not name the blocked types                  | 3 of 223 |
+| PO16 | the refusal is logged without its types                  | 2 of 223 |
+
+16 of 16 caught. The first full run also failed `repo-hygiene` once: a
+UPI ID at a known handle typed into a comment and into ADR-057 (bug-log
+81).
+
+### The gate for parts 1, 2 and 4 (2026-12-01)
+
+The first gate since the 2026-11-30 one: it covers the README cut
+(ADR-055), the benchmark script (ADR-056) and the policy. Vitest was
+started from `E:\` through PowerShell, by a permission rule the user
+added for exactly those commands. On this machine's Node 26.13.0:
+typecheck, lint, format check, `npm test` 3,615 passed and 1 skipped
+(the `.nvmrc`-only digit-table check) of 3,616 in 138 files; coverage
+3,523 passed and 1 skipped in 121 files at 100% (4,801 statements, 2,476
+branches, 1,280 functions, 4,036 lines); `npm run eval` OK. The two
+mutation lists ADR-055 retargeted: `readme-facts.ts` 25 of 25 caught
+(T1 to T3 and E4 among them), `phase8-readme.ts` 14 of 14. Not run this
+time: the suite with the Node in `.nvmrc`.
+
+## Metrics (2026-12-01, ADR-058)
+
+Off by default; with `PSEUDONYM_METRICS=true`, `GET /metrics` in the
+Prometheus text format.
+
+- `test/unit/gateway/metrics.test.ts`: the exposition text with a fake
+  event-loop monitor, so every figure is exact: each family declared once
+  with HELP and TYPE, every type at 0 from the start, requests by status
+  and stream, cumulative histogram buckets with `+Inf`, sum and count,
+  literals never counted as values, a block counted once per type, the
+  event-loop delay in seconds, reset at each scrape and stopped on close,
+  and Node's real monitor giving three numbers. `measureRedaction`:
+  returns or rethrows exactly what redaction does, counts a policy
+  refusal and nothing else.
+- `test/integration/metrics.test.ts`, the real server: no route when
+  off; distinct values by type (one card written twice counts once);
+  `stream="true"` for a stream, `"unknown"` for invalid JSON and for a
+  401; a blocked request counted by type, its other values not redacted
+  and not counted; `/health`, `/metrics` and unknown paths not counted;
+  `/metrics` behind the token; and, canary style, no planted value
+  (Aadhaar number, card, email, nor text from an invalid body) anywhere
+  in it.
+- `mapping.test.ts`: `countsByNamespace`; `env.test.ts` and
+  `wiring.test.ts`: the switch (`true` and `false` only, off by default),
+  and the start-up warning.
+- `option3-4b.ts` O3 was updated again: it moves the lines this change
+  rewrote. All 311 find strings across `scripts/mutations/` occur once.
+- **Gate:** `npm test` 3,643 passed and 1 skipped of 3,644 in 140 files;
+  coverage 3,551 and 1 skipped in 123 files at 100% (4,882 statements,
+  2,505 branches, 1,306 functions, 4,105 lines). The new tests passed on
+  their first run.
+- **Mutations** (`scripts/mutations/metrics.ts`, the five files above,
+  165 tests): ME1 (metrics never created) 5, ME2 (`/metrics` without the
+  token) 1, ME3 (every route counted) 2, ME4 (`unknown` labelled `false`)
+  2, ME5 (literals counted) 1, ME6 (values never counted) 1, ME7 (a
+  refusal not counted) 2, ME8 (event loop never reset) 1, ME9 (histogram
+  not cumulative) 1, ME10 (on by default) 4, ME11 (warning ignores token
+  and address) 1, ME12 (a reservation-only namespace reported) 1, ME13
+  (milliseconds labelled seconds) 1, ME14 (monitor left running) 1.
+  14 of 14 caught, on the first run.
+
+## The playground (2026-12-01, ADR-059)
+
+A development tool in `scripts/`, outside the coverage gate like
+`scripts/bench.ts`. `test/integration/playground.test.ts` starts it on
+port 0 and checks:
+
+- all three servers (page, gateway, stub) listen on 127.0.0.1 only, and
+  the page is served;
+- echo: the stub saw `[CARD_1]` and `[EMAIL_1]`, the client got the
+  values back, compared as a whole object;
+- loose rewrites (`[card_1]`, `[Email 1]`) are restored;
+- an injection attempt: the card restored in the text, `[CARD_1]` kept in
+  both URLs;
+- a stream in 3-character chunks, at least one ending inside a
+  placeholder, restores to exactly the non-streamed answer;
+- `PSEUDONYM_POLICY=CARD:block` gives a 422 with the stub never called;
+- a generated example: all seven types it holds are placeholders before
+  the stub, and come back as written (compared as booleans and
+  placeholder names, never printed: rule 4);
+- the seeded examples, the four rewrite shapes, and the policy parsing.
+
+Before the test was written, a check script ran every demo against the
+real code and printed only statuses, counts and booleans; the test's
+expected strings come from that run. No mutation list: like the
+benchmark, it is a tool, and its correctness claims are the gateway's,
+which the gateway's own lists cover.
+
+**Gate:** `npm test` 3,654 passed and 1 skipped of 3,655 in 141 files.
+No file under `src/` changed, so coverage is as recorded for metrics.
+
+## Review follow-ups (2026-12-18, ADR-057 and ADR-058 amendments)
+
+A review on 2026-12-18 asked for four changes, each tested below.
+
+### No-leak with one type allowed (`test/integration/no-leak-policy.test.ts`)
+
+The no-leak test's seeded histories moved, unchanged, to
+`test/support/no-leak-histories.ts`, so a second test can share them.
+That test sends them through the real gateway once per planted type `T`,
+with `T:allow`. A planted value of another type may reach the provider
+only if the default policy reads it as `T` and nothing else (taken from
+`detect()` on exactly the texts the gateway redacts); anything else is a
+leak, looked for in every form, as in the no-leak test.
+
+- **Probed first**, printing counts only: 0 leaks for every type. The
+  most excused were 23 of 786 other-type values, with phones allowed:
+  planted bank numbers that are valid mobile numbers, which the gateway
+  reads as phones. A first version excused a value read as `T` _in part_;
+  the probe showed those were all still redacted, so the rule was
+  narrowed to "as `T` and nothing else", and the test checks that excused
+  values stay under 1 in 20.
+- **The probe also showed the gap that shaped the second block:** on
+  these histories the naive policy (detect, then drop the allowed type)
+  leaks nothing either, because no value is ever inside another. So the
+  second block builds those cases: numbers (Aadhaar, card, phone, bank
+  number) inside an allowed email or UPI ID (bug-log 80), and IPv4
+  addresses that are also valid mobile numbers, next to a documentation
+  address (bug-log 82). With the outer type allowed, the number inside
+  must still be redacted, and the allowed part of every sentence must be
+  sent (so the test cannot pass with the policy off).
+- **Found while writing it, by design:** with `IP:allow`, `203.0.113.100`
+  and above are redacted as phone numbers (their digits are valid Indian
+  landline numbers), so the block's documentation addresses come from
+  192.0.2.0/24.
+- 17 tests, about 4 s.
+
+### The allowed-value warning (`readsAs`, `unmatchedAllowValues`, `allowValuesWarning`)
+
+- `redact-policy.test.ts`: a value of each type reads as it, the
+  keyword-only types after their keyword (a passport number alone is not
+  one, after `passport ` it is); a value that is not its type, is another
+  type, or is only partly covered never matches; `PERSON` is not probed.
+- `policy.test.ts`: the type of each value that never matches, in order,
+  with a stand-in for `readsAs`.
+- `wiring.test.ts`: no warning without values or when all match; the
+  warning names types and counts, never a value.
+- Probed first against the generators: 30 of 30 for every type and form
+  (Aadhaar plain and spaced, card, PAN, email, phone plain and `+91`,
+  IFSC with known and unknown bank codes, UPI with known and unknown
+  handles, IPv4, IPv6, private IPv4, every secret kind, passport, voter
+  ID, date of birth), and 27 of 30 random bank numbers as `NUMBER`: the
+  other 3 read as another type, which is exactly what the warning is for.
+
+### Stream outcomes (`pseudonym_stream_outcomes_total`)
+
+- `metrics.test.ts` (unit): every outcome at 0 from the start, counted by
+  outcome, and `streamOutcome()` for all eight combinations of finished,
+  client left and failed.
+- `metrics.test.ts` (integration, the real server): a stream ending in
+  `[DONE]` is `completed`; a provider `error` event after the first piece
+  is `failed` while `requests_total` still shows the 200; a client that
+  hangs up after the first bytes, over a real socket, is `client_left`
+  and not in `requests_total`. All three were probed before the test was
+  written (the `client_left` count appeared about 70 ms after the
+  disconnect).
+
+### The playground's Host and Origin checks
+
+`playground.test.ts`: `127.0.0.1` and `localhost` on the page's port are
+answered, any other `Host` gets a 403 (DNS rebinding), an `Origin` of
+another site or `null` a 403, the page's own `Origin` a 200, `text/plain`
+a 415, a malformed body a 400; `PLAYGROUND_PORT` accepts 0 to 65535 in
+digits only. Probed first against a running playground.
+
+### Mutations
+
+Every find string across `scripts/mutations/` was checked to occur
+exactly once (323). Both lists were run through `scripts/mutate.ts`:
+
+| Id   | Mutation                                                              | Failed   |
+| ---- | --------------------------------------------------------------------- | -------- |
+| PO17 | the naive policy (detect as usual, then drop the allowed type)        | 3 of 17  |
+| PO18 | every allowed value kept from the safety net (bug 80), new test alone | 2 of 17  |
+| PO19 | an allowed value drops a same-span detection (bug 82), new test alone | 2 of 17  |
+| PO20 | `readsAs` never tries the keyword                                     | 2 of 241 |
+| PO21 | `readsAs` counts a detection covering part of the value               | 1 of 241 |
+| PO22 | `readsAs` counts a detection of any type                              | 1 of 241 |
+| PO23 | no allowed value ever reported as never matching                      | 3 of 241 |
+| ME15 | a stream outcome is never counted                                     | 3 of 179 |
+| ME16 | a stream that failed after it started counted as completed            | 1 of 179 |
+| ME17 | a client leaving counted by how the stream ended instead              | 2 of 179 |
+| ME18 | a stream stopped by its consumer counted as completed                 | 2 of 179 |
+| ME19 | the outcomes do not start at 0                                        | 4 of 179 |
+
+`policy.ts` 23 of 23 caught (PO1 to PO16 as before, now against 241
+tests), `metrics.ts` 19 of 19. PO17 to PO19 run the new test alone, so it
+is shown to fail on its own; PO19 also fails its broad block (phones
+allowed), not only the nested one.
+
+### The gate (2026-12-18)
+
+On this machine's Node 26.13.0, Vitest started from `E:\`: typecheck,
+lint and format check exit 0; `npm test` 3,696 passed and 1 skipped (the
+`.nvmrc`-only check) of 3,697 in 142 files; coverage 3,604 passed and 1
+skipped in 125 files at 100% (4,914 statements, 2,522 branches, 1,318
+functions, 4,129 lines); `npm run eval` OK, every count matches the
+baseline. Not run: the suite with the Node in `.nvmrc`.

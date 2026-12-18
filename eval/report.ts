@@ -1,5 +1,5 @@
 // The evaluation's tables, as Markdown: what `npm run eval` prints and what
-// the README shows between its eval markers. Counts first, percentages cut
+// docs/results.md shows between its eval markers. Counts first, percentages cut
 // (never rounded up) to one decimal beside them.
 
 import { rowOf, type StoredDataset } from './baseline.js';
@@ -16,7 +16,7 @@ const fraction = (value: number | undefined): string =>
   value === undefined ? '-' : `${(Math.floor(value * 1000) / 10).toFixed(1)}%`;
 
 // Laid out the way Prettier lays out a Markdown table (cells padded to the
-// column's width), so that the README block passes the format check as
+// column's width), so that the results block passes the format check as
 // generated. Cells here are ASCII, so length is width.
 function table(header: readonly string[], rows: readonly (readonly string[])[]): string {
   const widths = header.map((cell, column) =>
@@ -249,18 +249,18 @@ export interface ReportInput {
   readonly knownFailing?: readonly KnownFailing[];
 }
 
-export const README_START = '<!-- eval:start -->';
-export const README_END = '<!-- eval:end -->';
+export const RESULTS_START = '<!-- eval:start -->';
+export const RESULTS_END = '<!-- eval:end -->';
 
 const size = (score: StoredDataset): string => {
   const values = PERSONAL_TYPES.reduce((n, type) => n + rowOf(score, type).values, 0);
   return `${score.messages} messages in ${score.cases} cases, ${values} labelled personal values`;
 };
 
-/** The block the README carries between README_START and README_END. */
-export function readmeBlock(input: ReportInput): string {
+/** The block docs/results.md carries between RESULTS_START and RESULTS_END. */
+export function resultsBlock(input: ReportInput): string {
   const lines = [
-    README_START,
+    RESULTS_START,
     '',
     `_Measured on ${input.measuredOn} (UTC date) by \`npm run eval\`. This block is generated, and the run fails if it is out of date._`,
     '',
@@ -308,14 +308,14 @@ export function readmeBlock(input: ReportInput): string {
       ...known.map((entry) => `- Known-failing, \`${entry.part}\`: ${entry.why}`),
     );
   }
-  lines.push('', README_END);
+  lines.push('', RESULTS_END);
   return lines.join('\n');
 }
 
-/** The README with its eval block replaced; undefined if it has no markers. */
-export function withReadmeBlock(readme: string, block: string): string | undefined {
-  const start = readme.indexOf(README_START);
-  const end = readme.indexOf(README_END);
+/** The page with its eval block replaced; undefined if it has no markers. */
+export function withResultsBlock(page: string, block: string): string | undefined {
+  const start = page.indexOf(RESULTS_START);
+  const end = page.indexOf(RESULTS_END);
   if (start < 0 || end < start) return undefined;
-  return readme.slice(0, start) + block + readme.slice(end + README_END.length);
+  return page.slice(0, start) + block + page.slice(end + RESULTS_END.length);
 }
