@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Nothing on this page talks to a network: no fetch, no outside script. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Pseudonym: try it in your browser</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --line: #8884;
+        --mark: #f5c84266;
+      }
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        margin: 0 auto;
+        max-width: 1200px;
+        padding: 1.5rem;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+      }
+      header p {
+        margin: 0 0 0.75rem;
+        opacity: 0.85;
+      }
+      textarea {
+        box-sizing: border-box;
+        font: inherit;
+        padding: 0.5rem;
+        width: 100%;
+      }
+      .controls div {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 0.5rem 0 1.5rem;
+      }
+      .grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      }
+      article {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.75rem;
+      }
+      h2 {
+        font-size: 0.95rem;
+        margin: 0 0 0.5rem;
+      }
+      pre {
+        font:
+          13px/1.5 ui-monospace,
+          monospace;
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      mark {
+        background: var(--mark);
+        border-radius: 3px;
+        color: inherit;
+      }
+      .empty {
+        font-style: italic;
+        opacity: 0.6;
+      }
+      ol {
+        font:
+          12px/1.4 ui-monospace,
+          monospace;
+        margin: 0.5rem 0 0;
+        max-height: 12rem;
+        overflow: auto;
+        padding-left: 2rem;
+      }
+      ol:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Pseudonym, in your browser</h1>
+      <p>
+        Pseudonym is a privacy gateway: it replaces personal data with placeholders before a request
+        reaches an AI model, and puts the values back in the answer. This page runs its real
+        detection, redaction and restoration code, compiled for the browser, with a stub in place of
+        the model.
+      </p>
+      <p>
+        <strong>Nothing you type leaves this page.</strong> Use made-up data anyway. Person names
+        are off here, as they are by default, so they pass through as written. Placeholders are
+        highlighted.
+      </p>
+    </header>
+
+    <section class="controls">
+      <label for="text">Message</label>
+      <textarea id="text" rows="5"></textarea>
+      <div>
+        <button id="example" type="button">New example</button>
+        <label>
+          The stub answers with
+          <select id="mode">
+            <option value="echo">an echo</option>
+            <option value="loose">loose rewrites ([aadhaar_1], Pan_1, …)</option>
+            <option value="injection">an injection attempt (image URL)</option>
+          </select>
+        </label>
+        <label><input id="stream" type="checkbox" /> stream (3-character chunks)</label>
+        <button id="send" type="button">Redact, answer, restore</button>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article>
+        <h2>1. You wrote</h2>
+        <pre id="sent" class="empty">Nothing yet.</pre>
+      </article>
+      <article>
+        <h2>2. A provider would see</h2>
+        <pre id="saw" class="empty">Nothing yet.</pre>
+      </article>
+      <article>
+        <h2>3. The stub answered</h2>
+        <pre id="answered" class="empty">Nothing yet.</pre>
+        <ol id="providerChunks" title="Chunks the stub sent"></ol>
+      </article>
+      <article>
+        <h2>4. You get back</h2>
+        <pre id="got" class="empty">Nothing yet.</pre>
+        <ol id="clientChunks" title="What the restorer gave back for each chunk"></ol>
+      </article>
+    </section>
+
+    <p>
+      In the injection answer, the placeholder inside each URL is left as it is: restoring it there
+      would let a client send the value to the attacker when it loads the image. Source and
+      documentation:
+      <a href="https://github.com/Krishnendu-9/pseudonym-gateway"
+        >github.com/Krishnendu-9/pseudonym-gateway</a
+      >.
+    </p>
+
+    <script type="module" src="./page.js"></script>
+  </body>
+</html>
