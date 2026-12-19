@@ -1,10 +1,10 @@
 // Bug-log 83: the timeout must reach a body read even if a garbage
-// collection runs while the provider is quiet. On Node 22 the signal
-// AbortSignal.any() returns was held only weakly once fetch had the
-// response, so a collection during the body read could take it, and the
-// call then waited forever. Each test forces a collection after the
-// headers have arrived and expects `timeout`, not a hang: a race with a
-// 5 s guard fails it fast instead of at the 30 s test limit.
+// collection runs while the provider is quiet. On Node 22, after such a
+// collection, fetch no longer passed the abort on to a pending body read,
+// and the call waited forever; the reader now watches the signal itself.
+// Each test forces a collection after the headers have arrived and
+// expects `timeout`, not a hang: a race with a guard of five timeouts
+// fails it well before the 30 s test limit.
 //
 // On Node 26 the old code passed these too; the CI runs them on Node 22
 // (.nvmrc), where the old code failed them.
@@ -23,6 +23,7 @@ import {
   startMockProvider,
   streamed,
   streamPiece,
+  SUCCESS_DEADLINE_MS,
   type MockProvider,
 } from '../../support/mock-provider.js';
 
@@ -42,18 +43,19 @@ afterEach(async () => {
   await mock.close();
 });
 
-// Short: these tests only wait for the timeout to fire (mock-provider.ts,
-// SUCCESS_DEADLINE_MS), and the headers have arrived before the collection.
+// Not a short timeout: the headers, and for the stream its first chunk,
+// must arrive before the timeout, and under coverage 300 ms was not
+// always enough (bug-log 85; mock-provider.ts, SUCCESS_DEADLINE_MS).
 const provider = (): ChatProvider =>
   createOllamaProvider({
     baseUrl: mock.baseUrl,
     model: 'qwen3:8b',
-    timeoutMs: 300,
+    timeoutMs: SUCCESS_DEADLINE_MS,
     maxResponseBytes: 1_048_576,
     maxStreamBytes: 33_554_432,
   });
 
-/** The failure `call` ends with, or 'hang' if none came within 5 s. */
+/** The failure `call` ends with, or 'hang' if none came within five timeouts. */
 async function outcome(call: Promise<unknown>): Promise<string> {
   const failed = call.then(
     () => 'answered',
@@ -61,7 +63,7 @@ async function outcome(call: Promise<unknown>): Promise<string> {
   );
   let guard: NodeJS.Timeout | undefined;
   const hang = new Promise<string>((resolve) => {
-    guard = setTimeout(() => resolve('hang'), 5_000);
+    guard = setTimeout(() => resolve('hang'), 5 * SUCCESS_DEADLINE_MS);
   });
   try {
     return await Promise.race([failed, hang]);
