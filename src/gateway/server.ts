@@ -1,29 +1,36 @@
 // The HTTP server: one endpoint, POST /v1/chat/completions, in OpenAI's
-// format, streaming (server-sent events) or not.
+// format, streamed (server-sent events) or not.
 //
-// A request's life: with a gateway token set, the token is checked before
-// anything else, the body included (ADR-052) -> Fastify parses the JSON body (application/json only,
-// capped at the body limit) -> parseChatRequest() applies the allowlist ->
-// the model is checked, then any field the provider was measured refusing
-// (option 3, refusals.ts) -> with names on, the name finder finds person names in every piece of
-// client text, or the request is refused (ADR-037) ->
-// one PlaceholderMapping is created -> redactRequest() redacts every piece of
-// client text into it, or refuses the request when the policy blocks a type
-// it found (ADR-057) -> the provider answers in placeholders -> restoration
-// puts real values back into the answer -> the response is built field by
-// field. The mapping is referenced only from the handler's scope (and, when
-// streaming, from the stream's restorer), so it is unreachable once the
-// response is sent or the stream ends (ADR-012).
+// A request's life, in the route handler below:
+//  1. With a gateway token set, the token is checked before the body is
+//     even read.
+//  2. Fastify parses the JSON body (application/json only, size-capped);
+//     parseChatRequest() refuses any field not on the allowlist.
+//  3. The model must be the configured one, and a field the provider was
+//     measured refusing is refused here (refusals.ts).
+//  4. With names on, person names are found in every client text, or the
+//     request is refused.
+//  5. One PlaceholderMapping is created, and every client text is redacted
+//     into it (each analysed in a worker thread first). A type the policy
+//     blocks refuses the request.
+//  6. The provider answers in placeholders; restoration puts the values
+//     back, and the response is built field by field.
+// Every refusal happens before the provider is called. The mapping is only
+// reachable from this handler (and a stream's restorer), so it is garbage
+// once the response is sent or the stream ends.
 //
-// Redaction and restoration run in the route handler, not in the
-// preValidation/onSend hooks ADR-001 first sketched (ADR-001 amendment):
+// Redaction and restoration run in the handler, not in Fastify's hooks:
 // onSend only sees the serialised payload, the wrong place to restore.
 //
-// Streaming (ADR-019): everything up to the provider's first chunk happens
-// before a byte is sent, so every failure there (a provider error status,
-// no answer in time, a first chunk we cannot use) is an ordinary HTTP error
-// from the error handler. After that the response is 200 and a failure
-// becomes an `error` event at the end of the stream (stream.ts).
+// Streaming: everything up to the provider's first chunk happens before a
+// byte is sent, so a failure there (an error status, no answer in time, a
+// first chunk we cannot use) is an ordinary HTTP error. After that the
+// status, 200, is sent, and a failure becomes an `error` event at the end
+// of the stream (stream.ts).
+//
+// Decisions: ADR-001 (Fastify, and its amendment), ADR-012 (the mapping's
+// lifetime), ADR-019 (streaming), ADR-037 (names), ADR-052 (token),
+// ADR-057 (policy), ADR-061 (the detection pool).
 
 import { Readable } from 'node:stream';
 import Fastify, {
@@ -34,9 +41,15 @@ import Fastify, {
 import type { ModelRefusals } from '../providers/openai-compatible.js';
 import type { ChatProvider, DroppedExtras, UsageCount } from '../providers/provider.js';
 import { PlaceholderMapping } from '../redaction/mapping.js';
-import type { RedactionPolicy } from '../redaction/policy.js';
+import { DEFAULT_POLICY, type RedactionPolicy } from '../redaction/policy.js';
 import { restore, StreamRestorer } from '../redaction/restore.js';
 import { bearerCheck, invalidToken } from './client-token.js';
+import {
+  DetectionPool,
+  startAnalysisWorker,
+  type DetectionPoolOptions,
+  type PoolWorker,
+} from './detection-pool.js';
 import { GatewayError, isProviderRejection, safeErrorDetails, toGatewayError } from './errors.js';
 import { loggerOptions, type LogStream } from './logging.js';
 import { measureRedaction, Metrics, METRICS_CONTENT_TYPE, streamOutcome } from './metrics.js';
@@ -87,6 +100,12 @@ export interface ServerConfig {
   readonly policy?: RedactionPolicy;
   /** True: GET /metrics, counts and timings only (ADR-058). Absent: no route, no hook. */
   readonly metrics?: boolean;
+  /**
+   * Detection in a pool of worker threads (ADR-061), so that it never holds
+   * the event loop. serverConfig() always sets it. Absent: each text is
+   * analysed on the event loop, as before the pool (most tests).
+   */
+  readonly detection?: DetectionPoolOptions;
   readonly logLevel: string;
   /** Where log lines go; stdout when omitted. Tests capture them here. */
   readonly logStream?: LogStream;
@@ -145,11 +164,30 @@ async function* thenRun(
   }
 }
 
-export function buildServer(config: ServerConfig, provider: ChatProvider): FastifyInstance {
+/**
+ * `startDetectionWorker` starts one detection thread; tests replace it.
+ * With `config.detection` set, the server is ready only once every thread
+ * is (a thread that does not start refuses start-up), and closing it stops
+ * them.
+ */
+export function buildServer(
+  config: ServerConfig,
+  provider: ChatProvider,
+  startDetectionWorker: () => PoolWorker = startAnalysisWorker,
+): FastifyInstance {
   const app = Fastify({
     bodyLimit: config.bodyLimit,
     logger: loggerOptions(config.logLevel, config.logStream),
   });
+
+  const pool =
+    config.detection === undefined
+      ? undefined
+      : new DetectionPool(config.detection, startDetectionWorker);
+  if (pool !== undefined) {
+    app.addHook('onReady', async () => pool.ready());
+    app.addHook('onClose', async () => pool.close());
+  }
 
   // Fastify parses text/plain by default; only JSON is accepted (415 otherwise).
   app.removeContentTypeParser('text/plain');
@@ -172,10 +210,11 @@ export function buildServer(config: ServerConfig, provider: ChatProvider): Fasti
     reply.code(404).send(new GatewayError(404, 'not_found', 'unknown endpoint').body()),
   );
 
-  // Unhealthy only once the name model has crashed: it is not restarted, so
-  // the process has to be (ADR-036).
+  // Unhealthy once the name model has crashed: it is not restarted, so the
+  // process has to be (ADR-036). Or once no detection thread is left
+  // (ADR-061): one that crashes is replaced, one that cannot start is not.
   app.get('/health', (_request, reply) =>
-    config.names === undefined || config.names.healthy
+    (config.names === undefined || config.names.healthy) && (pool === undefined || pool.healthy)
       ? reply.send({ status: 'ok' })
       : reply.code(503).send({ status: 'unhealthy' }),
   );
@@ -236,14 +275,26 @@ export function buildServer(config: ServerConfig, provider: ChatProvider): Fasti
 
     const mapping = new PlaceholderMapping();
     // A blocked type refuses the request here (422), before the provider.
-    // With metrics on, its time and any block are recorded (ADR-058).
-    const outbound = measureRedaction(metrics, () =>
-      redactRequest(chat, mapping, {
+    // With metrics on, its time and any block are recorded (ADR-058). With
+    // the pool, each text is analysed in a thread first (ADR-061); a pool
+    // that cannot answer is a 503, and nothing is sent.
+    const outbound = await measureRedaction(metrics, async () => {
+      const texts = requestTexts(chat);
+      const analyses =
+        pool &&
+        (await pool.analyse(
+          texts,
+          texts.map((_text, i) => names?.[i]?.spans),
+          (config.policy ?? DEFAULT_POLICY).allow,
+          controller.signal,
+        ));
+      return redactRequest(chat, mapping, {
         placeholderInstruction: config.placeholderInstruction,
         ...(names === undefined ? {} : { names }),
         ...(config.policy === undefined ? {} : { policy: config.policy }),
-      }),
-    );
+        ...(analyses === undefined ? {} : { analyses }),
+      });
+    });
     metrics?.redacted(mapping.countsByNamespace());
     const restoreOptions = { restoreInUnsafeRegions: config.restoreInUnsafeRegions };
 

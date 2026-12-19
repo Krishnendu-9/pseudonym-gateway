@@ -332,6 +332,9 @@ Node 22.20 or newer is required (`.nvmrc` says 22.23.3). It listens on
 | `PSEUDONYM_POLICY`                      | unset (every type redacted)              | `TYPE:action` entries (`redact`, `block` or `allow`), comma-separated, e.g. `AADHAAR:block,IP:allow`; see "A policy per type" (ADR-057)                        |
 | `PSEUDONYM_ALLOW_VALUES`                | unset                                    | Single values sent as written, `TYPE:value`, comma-separated, e.g. `EMAIL:support@example.com`; see "A policy per type" (ADR-057)                              |
 | `PSEUDONYM_METRICS`                     | `false`                                  | `true` adds `GET /metrics`, counts and timings only, behind the gateway token if set; see "Metrics" (ADR-058)                                                  |
+| `PSEUDONYM_DETECTION_WORKERS`           | CPUs minus one, 1 to 4                   | Worker threads that run detection, off the event loop (1 to 64); see "The detection pool" (ADR-061)                                                            |
+| `PSEUDONYM_DETECTION_MAX_QUEUE`         | 64                                       | Requests that may wait while every thread is busy; one more gets a 503 at once                                                                                 |
+| `PSEUDONYM_DETECTION_TIMEOUT_MS`        | 30000                                    | How long a request may wait and be analysed, together; past it, a 503                                                                                          |
 | `PSEUDONYM_DISABLE_HARDENING`           | `false`                                  | `true` turns the start-up guard off (ADR-047); only for development on Linux, never in production or a container                                               |
 | `HOST`, `PORT`, `LOG_LEVEL`, `NODE_ENV` | `127.0.0.1`, 3000, `info`, `development` | The usual; `NODE_ENV` turns nothing on or off (ADR-047)                                                                                                        |
 
@@ -1909,6 +1912,30 @@ answered and what came back, with placeholders highlighted.
 - A development tool: not in the Docker image, never reachable from
   another machine.
 
+## The detection pool (2026-12-19, ADR-061)
+
+Detection runs in a few worker threads, not on the thread that serves
+HTTP. Before, a burst of large requests held that thread for seconds:
+nothing else was served, `/health` included, and requests failed
+(bug-log 79). Now:
+
+- **Where the work goes.** Each request's texts are analysed in a thread
+  (`PSEUDONYM_DETECTION_WORKERS`, default CPUs minus one, 1 to 4). The
+  placeholders, the policy and restoration stay on the main thread; the
+  mapping of placeholders to values never crosses to a thread.
+- **Overload is a 503, never a leak.** When every thread is busy and
+  `PSEUDONYM_DETECTION_MAX_QUEUE` requests are already waiting (64), or a
+  request is not analysed within `PSEUDONYM_DETECTION_TIMEOUT_MS`
+  (30 s), it gets `503 detection_unavailable` with `Retry-After: 2`, and
+  nothing is sent to the provider. OpenAI's SDKs retry it on their own.
+- **Threads that fail.** A thread still working at the deadline is
+  stopped and replaced; one that crashes is replaced. One that cannot
+  start is not, and the gateway does not start unless all of them do.
+  `/health` says unhealthy if none is left.
+- **What it does not do.** A request is not faster on its own; requests
+  are analysed in parallel, up to the thread count. Each thread holds its
+  own copy of the detectors in memory.
+
 ## Metrics (2026-12-01, ADR-058)
 
 Off by default. `PSEUDONYM_METRICS=true` adds `GET /metrics` in the
@@ -1927,7 +1954,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:3000/metrics
 | `pseudonym_requests_blocked_total{type}`   | Requests the policy refused, once per blocked type found ("A policy per type")                                                      |
 | `pseudonym_stream_outcomes_total{outcome}` | Streams that started, by how they ended: `completed`, `failed` (an `error` event after the 200) or `client_left` (since 2026-12-18) |
 | `pseudonym_request_duration_seconds`       | Histogram of whole chat requests, provider and stream included (5 ms to 120 s)                                                      |
-| `pseudonym_redaction_duration_seconds`     | Histogram of the time redaction held the event loop per request (1 ms to 10 s; bug-log 79)                                          |
+| `pseudonym_redaction_duration_seconds`     | Histogram of the redaction step per request, the detection pool's queue and thread included (1 ms to 10 s; ADR-061)                 |
 | `pseudonym_event_loop_delay_seconds{stat}` | `p50`, `p99` and `max` event-loop delay since the last scrape                                                                       |
 
 How to read them:

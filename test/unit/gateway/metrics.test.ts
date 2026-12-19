@@ -225,27 +225,43 @@ describe('streamOutcome', () => {
 });
 
 describe('measureRedaction', () => {
-  it('without metrics, just runs it', () => {
-    expect(measureRedaction(undefined, () => 'out')).toBe('out');
+  it('without metrics, just runs it', async () => {
+    await expect(measureRedaction(undefined, async () => 'out')).resolves.toBe('out');
   });
 
-  it('returns what redaction returns, and records its time', () => {
+  it('returns what redaction returns, and records its time', async () => {
     const metrics = new Metrics(new FakeLoop());
-    const out = measureRedaction(metrics, () => 'out');
+    const out = await measureRedaction(metrics, async () => 'out');
     expect([out, linesOf(metrics.render(), 'pseudonym_redaction_duration_seconds_count')]).toEqual([
       'out',
       ['pseudonym_redaction_duration_seconds_count 1'],
     ]);
   });
 
-  it('a policy refusal: rethrown unchanged, its types counted, its time recorded', () => {
+  it('records the time once the redaction settles, not when it starts (ADR-061: the queue counts)', async () => {
+    const metrics = new Metrics(new FakeLoop());
+    let finish!: (value: string) => void;
+    const measured = measureRedaction(metrics, () => new Promise<string>((r) => (finish = r)));
+    const before = linesOf(metrics.render(), 'pseudonym_redaction_duration_seconds_count');
+    finish('out');
+    await measured;
+    expect([
+      before,
+      linesOf(metrics.render(), 'pseudonym_redaction_duration_seconds_count'),
+    ]).toEqual([
+      ['pseudonym_redaction_duration_seconds_count 0'],
+      ['pseudonym_redaction_duration_seconds_count 1'],
+    ]);
+  });
+
+  it('a policy refusal: rethrown unchanged, its types counted, its time recorded', async () => {
     const metrics = new Metrics(new FakeLoop());
     const blocked = new RequestBlocked(['IP', 'CARD']);
-    expect(() =>
+    await expect(
       measureRedaction(metrics, () => {
         throw blocked;
       }),
-    ).toThrow(blocked);
+    ).rejects.toBe(blocked);
     const text = metrics.render();
     expect([
       linesOf(text, 'pseudonym_requests_blocked_total{type="IP"}'),
@@ -256,14 +272,14 @@ describe('measureRedaction', () => {
     ]);
   });
 
-  it('any other error: rethrown unchanged, nothing counted as blocked', () => {
+  it('any other error: rethrown unchanged, nothing counted as blocked', async () => {
     const metrics = new Metrics(new FakeLoop());
     const failure = new Error('x');
-    expect(() =>
+    await expect(
       measureRedaction(metrics, () => {
         throw failure;
       }),
-    ).toThrow(failure);
+    ).rejects.toBe(failure);
     expect(
       linesOf(metrics.render(), 'pseudonym_requests_blocked_total{').every((l) => l.endsWith(' 0')),
     ).toBe(true);

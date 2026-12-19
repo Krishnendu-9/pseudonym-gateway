@@ -402,3 +402,41 @@ describe('PSEUDONYM_METRICS (ADR-058)', () => {
     );
   });
 });
+
+describe('the detection pool settings (ADR-061)', () => {
+  it('unset by default (detectionOptions in wiring.ts applies the defaults)', () => {
+    const env = loadEnv(REQUIRED);
+    expect([
+      env.PSEUDONYM_DETECTION_WORKERS,
+      env.PSEUDONYM_DETECTION_MAX_QUEUE,
+      env.PSEUDONYM_DETECTION_TIMEOUT_MS,
+    ]).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('read as whole numbers: 1 to 64 threads, a queue of 0 or more, a positive timeout', () => {
+    const env = loadEnv({
+      ...REQUIRED,
+      PSEUDONYM_DETECTION_WORKERS: '64',
+      PSEUDONYM_DETECTION_MAX_QUEUE: '0',
+      PSEUDONYM_DETECTION_TIMEOUT_MS: '1',
+    });
+    expect([
+      env.PSEUDONYM_DETECTION_WORKERS,
+      env.PSEUDONYM_DETECTION_MAX_QUEUE,
+      env.PSEUDONYM_DETECTION_TIMEOUT_MS,
+    ]).toEqual([64, 0, 1]);
+  });
+
+  it.each([
+    ['PSEUDONYM_DETECTION_WORKERS', '0'],
+    ['PSEUDONYM_DETECTION_WORKERS', '65'],
+    ['PSEUDONYM_DETECTION_WORKERS', '1.5'],
+    ['PSEUDONYM_DETECTION_MAX_QUEUE', '-1'],
+    ['PSEUDONYM_DETECTION_TIMEOUT_MS', '0'],
+    ['PSEUDONYM_DETECTION_TIMEOUT_MS', '30s'],
+  ])('rejects %s=%s, naming the variable', (name, value) => {
+    expect(() => loadEnv({ ...REQUIRED, [name]: value })).toThrow(
+      new RegExp(`^Invalid environment variables: ${name}$`),
+    );
+  });
+});

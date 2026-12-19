@@ -49,7 +49,8 @@ export const MUTATIONS: readonly Mutation[] = [
     what: 'a blocked type is redacted instead',
     file: REDACT,
     tests: TESTS,
-    find: 'if (blocked.length > 0) throw new PolicyBlockedError(blocked.map((d) => d.type));',
+    // Retargeted 2026-12-19: applyAnalysis() holds these lines since ADR-061.
+    find: 'if (blocked.length > 0) throw new PolicyBlockedError(blocked);',
     replace: '',
   },
   {
@@ -57,16 +58,17 @@ export const MUTATIONS: readonly Mutation[] = [
     what: 'allowed values are ignored',
     file: REDACT,
     tests: TESTS,
-    find: '.filter((d) => policy.allowValues.get(d.type)?.has(d.key) !== true);',
-    replace: '.filter(() => true);',
+    find: 'policy.allowValues.get(span.namespace)?.has(span.key) !== true,',
+    replace: 'true,',
   },
   {
     id: 'PO4',
     what: 'allowed values are compared as written, not by value key',
     file: REDACT,
     tests: TESTS,
-    find: '.filter((d) => policy.allowValues.get(d.type)?.has(d.key) !== true);',
-    replace: '.filter((d) => policy.allowValues.get(d.type)?.has(d.value) !== true);',
+    find: 'policy.allowValues.get(span.namespace)?.has(span.key) !== true,',
+    replace:
+      'policy.allowValues.get(span.namespace)?.has(text.slice(span.start, span.end)) !== true,',
   },
   {
     id: 'PO5',
@@ -169,8 +171,9 @@ export const MUTATIONS: readonly Mutation[] = [
     what: 'the naive policy: detected as usual, then the allowed type dropped',
     file: REDACT,
     tests: NO_LEAK,
-    find: 'const detected = detect(text, nameSpans, policy.allow)',
-    replace: 'const detected = detect(text, nameSpans).filter((d) => !policy.allow.has(d.type))',
+    find: 'const detected: AnalysedSpan[] = detect(text, nameSpans, allow)',
+    replace:
+      'const detected: AnalysedSpan[] = detect(text, nameSpans).filter((d) => !allow.has(d.type))',
   },
   {
     id: 'PO18',

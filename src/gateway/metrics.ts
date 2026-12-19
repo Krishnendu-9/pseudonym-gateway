@@ -23,8 +23,9 @@ export const REQUEST_BUCKETS: readonly number[] = [
 ];
 
 /**
- * Seconds. Redaction is synchronous: about 1 s for a full 256 KiB body of
- * digits on its own, and several seconds under load (bug-log 79).
+ * Seconds. About 1 s for a full 256 KiB body of digits on its own; with
+ * the detection pool (ADR-061), waiting in its queue counts too, up to its
+ * timeout.
  */
 export const REDACTION_BUCKETS: readonly number[] = [
   0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10,
@@ -131,7 +132,7 @@ export class Metrics {
     this.#streams.set(outcome, this.#streams.get(outcome)! + 1);
   }
 
-  /** How long one request's redaction held the event loop. */
+  /** How long one request's redaction step took, queue and worker included (ADR-061). */
   redaction(seconds: number): void {
     this.#redactionDuration.observe(seconds);
   }
@@ -158,7 +159,7 @@ export class Metrics {
       '# HELP pseudonym_request_duration_seconds Whole chat requests, provider and stream included.',
       '# TYPE pseudonym_request_duration_seconds histogram',
       ...this.#requestDuration.lines('pseudonym_request_duration_seconds'),
-      '# HELP pseudonym_redaction_duration_seconds Time redaction held the event loop, per request.',
+      '# HELP pseudonym_redaction_duration_seconds Time the redaction step took per request, detection queue and worker included.',
       '# TYPE pseudonym_redaction_duration_seconds histogram',
       ...this.#redactionDuration.lines('pseudonym_redaction_duration_seconds'),
       '# HELP pseudonym_event_loop_delay_seconds Event-loop delay since the last scrape.',
@@ -194,15 +195,19 @@ export function streamOutcome(
 }
 
 /**
- * Runs `redact`, recording how long it held the event loop, and, if the
- * policy refused the request, which types it blocked. Any error is
- * rethrown unchanged. Without metrics, just runs it.
+ * Runs `redact`, recording how long it took (with the detection pool, its
+ * queue and the worker included; ADR-061), and, if the policy refused the
+ * request, which types it blocked. Any error is rethrown unchanged.
+ * Without metrics, just runs it.
  */
-export function measureRedaction<T>(metrics: Metrics | undefined, redact: () => T): T {
+export async function measureRedaction<T>(
+  metrics: Metrics | undefined,
+  redact: () => Promise<T>,
+): Promise<T> {
   if (metrics === undefined) return redact();
   const start = performance.now();
   try {
-    return redact();
+    return await redact();
   } catch (error) {
     if (error instanceof RequestBlocked) metrics.blocked(error.types);
     throw error;

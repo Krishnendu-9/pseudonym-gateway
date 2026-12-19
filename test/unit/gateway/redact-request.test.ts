@@ -5,10 +5,15 @@
 import { describe, expect, it } from 'vitest';
 import { detect } from '../../../src/detection/detect.js';
 import { PLACEHOLDER_INSTRUCTION } from '../../../src/gateway/instruction.js';
-import { PART_SEPARATOR, redactRequest } from '../../../src/gateway/redact-request.js';
+import {
+  AnalysisMismatchError,
+  PART_SEPARATOR,
+  redactRequest,
+} from '../../../src/gateway/redact-request.js';
 import { parseChatRequest } from '../../../src/gateway/schema.js';
 import type { ProviderChatRequest } from '../../../src/providers/provider.js';
 import { PlaceholderMapping } from '../../../src/redaction/mapping.js';
+import { analyseMessage } from '../../../src/redaction/redact.js';
 import { restore } from '../../../src/redaction/restore.js';
 
 const CARD = '4111 1111 1111 1111';
@@ -125,5 +130,37 @@ describe('RedactedText at compile time', () => {
       options: {},
     };
     expect(request.messages).toHaveLength(1);
+  });
+});
+
+describe('redactRequest with analyses from the detection pool (ADR-061)', () => {
+  const request = parseChatRequest({
+    model: 'm',
+    messages: [
+      { role: 'user', content: 'mail asha@example.com' },
+      { role: 'user', content: 'and again asha@example.com' },
+    ],
+  });
+  const texts = request.messages.map((m) => m.content as string);
+
+  it('gives exactly what redacting each text here gives', () => {
+    const here = redactRequest(request, new PlaceholderMapping(), {
+      placeholderInstruction: false,
+    });
+    const pooled = redactRequest(request, new PlaceholderMapping(), {
+      placeholderInstruction: false,
+      analyses: texts.map((text) => analyseMessage(text)),
+    });
+    expect(pooled).toEqual(here);
+    expect(here.messages[1]!.content).toBe('and again [EMAIL_1]');
+  });
+
+  it('refuses analyses that are not one per text: a bug, never a send', () => {
+    expect(() =>
+      redactRequest(request, new PlaceholderMapping(), {
+        placeholderInstruction: false,
+        analyses: [analyseMessage(texts[0]!)],
+      }),
+    ).toThrow(AnalysisMismatchError);
   });
 });

@@ -165,6 +165,13 @@ const envSchema = z
     // GET /metrics, counts and timings only (ADR-058). Off: counts per type
     // are a weak side channel on a quiet gateway, so they are asked for.
     PSEUDONYM_METRICS: booleanFlag('false'),
+    // The detection pool (ADR-061): how many worker threads, how many
+    // requests may wait while all are busy, and how long a request may
+    // take, waiting and analysis together. Defaults are applied by
+    // detectionOptions() in wiring.ts: the thread count depends on the CPUs.
+    PSEUDONYM_DETECTION_WORKERS: z.coerce.number().int().positive().max(64).optional(),
+    PSEUDONYM_DETECTION_MAX_QUEUE: z.coerce.number().int().nonnegative().optional(),
+    PSEUDONYM_DETECTION_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
   })
   // PERSON exists only with names on (ADR-037), and allowing it is names off
   // (ADR-057): either would be a setting that silently does nothing, so it

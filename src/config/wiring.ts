@@ -3,6 +3,7 @@
 // setting (the two size caps, the two on/off switches) would otherwise go
 // unnoticed, since main.ts only runs as a process.
 
+import { defaultWorkers, type DetectionPoolOptions } from '../gateway/detection-pool.js';
 import type { NameDetectorOptions } from '../gateway/names.js';
 import type { NameFinder, ServerConfig } from '../gateway/server.js';
 import { GEMINI_PROFILE } from '../providers/gemini.js';
@@ -188,6 +189,22 @@ export function allowValuesWarning(env: Env): string | undefined {
   );
 }
 
+// The detection pool's defaults (ADR-061). The queue bounds the request
+// bodies held waiting (64 x 256 KiB of text). The timeout is far above
+// one full body's analysis (about 1 s for 256 KiB of digits), so it is
+// reached only under a backlog or by an input that never finishes.
+export const DETECTION_MAX_QUEUE_DEFAULT = 64;
+export const DETECTION_TIMEOUT_MS_DEFAULT = 30_000;
+
+/** The detection pool's settings; `cpus` is for tests (default: this machine's). */
+export function detectionOptions(env: Env, cpus?: number): DetectionPoolOptions {
+  return {
+    workers: env.PSEUDONYM_DETECTION_WORKERS ?? defaultWorkers(cpus),
+    maxQueue: env.PSEUDONYM_DETECTION_MAX_QUEUE ?? DETECTION_MAX_QUEUE_DEFAULT,
+    timeoutMs: env.PSEUDONYM_DETECTION_TIMEOUT_MS ?? DETECTION_TIMEOUT_MS_DEFAULT,
+  };
+}
+
 export function serverConfig(env: Env): ServerConfig {
   const refusals = modelRefusals(env);
   const built = policy(env);
@@ -200,6 +217,7 @@ export function serverConfig(env: Env): ServerConfig {
       : { gatewayToken: env.PSEUDONYM_GATEWAY_TOKEN }),
     ...(built === undefined ? {} : { policy: built }),
     ...(env.PSEUDONYM_METRICS ? { metrics: true } : {}),
+    detection: detectionOptions(env),
     bodyLimit: env.PSEUDONYM_MAX_BODY_BYTES,
     restoreInUnsafeRegions: env.PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS,
     placeholderInstruction: env.PSEUDONYM_PLACEHOLDER_INSTRUCTION,

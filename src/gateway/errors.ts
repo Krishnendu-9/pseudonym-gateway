@@ -94,6 +94,31 @@ export class NameDetectionUnavailable extends GatewayError {
 }
 
 /**
+ * Why a request's text could not be analysed by the detection pool
+ * (ADR-061). Logged, never returned: the client sees one fixed 503.
+ */
+export type DetectionFailure = 'queue_full' | 'timeout' | 'crashed' | 'unavailable' | 'aborted';
+
+/** The `Retry-After` sent with DetectionUnavailable: a short, fixed backoff (ADR-061). */
+export const DETECTION_RETRY_AFTER_SECONDS = 2;
+
+/**
+ * The detection pool could not analyse a request's text in time, or at all
+ * (ADR-061): it is refused, never sent without it.
+ */
+export class DetectionUnavailable extends GatewayError {
+  readonly reason: DetectionFailure;
+
+  constructor(reason: DetectionFailure) {
+    super(503, 'detection_unavailable', 'the gateway is busy; try again later', {
+      'retry-after': String(DETECTION_RETRY_AFTER_SECONDS),
+    });
+    this.name = 'DetectionUnavailable';
+    this.reason = reason;
+  }
+}
+
+/**
  * The request held a value of a type the policy blocks, so nothing was sent
  * (ADR-057). The message names the types found, taken from the gateway's
  * own list (DETECTION_TYPES), in its order: never a value, a message index
@@ -283,6 +308,7 @@ export function safeErrorDetails(error: unknown): Record<string, unknown> {
   if (typeof code === 'string' && /^[A-Z0-9_]{1,64}$/.test(code)) details.code = code;
   if (error instanceof GatewayError) details.code = error.code;
   if (error instanceof NameDetectionUnavailable) details.reason = error.reason;
+  if (error instanceof DetectionUnavailable) details.reason = error.reason;
   if (error instanceof RequestBlocked) details.blocked = error.types;
   if (error instanceof NameStartupError && error.file !== undefined) details.file = error.file;
   if (error instanceof ProviderError) {

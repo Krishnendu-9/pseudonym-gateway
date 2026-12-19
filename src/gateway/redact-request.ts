@@ -26,8 +26,10 @@ import type { DetectionType } from '../detection/types.js';
 import type { PlaceholderMapping } from '../redaction/mapping.js';
 import { PolicyBlockedError, type RedactionPolicy } from '../redaction/policy.js';
 import {
+  applyAnalysis,
   NameTextMismatchError,
   redactMessage,
+  type MessageAnalysis,
   type NameSpans,
   type RedactedText,
 } from '../redaction/redact.js';
@@ -78,6 +80,20 @@ export interface RedactRequestOptions {
   readonly names?: readonly NameSpans[];
   /** What each type gets (ADR-057). Absent: everything is redacted. */
   readonly policy?: RedactionPolicy;
+  /**
+   * The detection pool's analysis of each of requestTexts(request), in the
+   * same order (ADR-061), names already included. Absent: each text is
+   * analysed here, on the event loop.
+   */
+  readonly analyses?: readonly MessageAnalysis[];
+}
+
+/** Analyses that do not belong to this request's texts: a bug, refused with a 500. */
+export class AnalysisMismatchError extends Error {
+  constructor() {
+    super('the analyses do not belong to the texts being redacted');
+    this.name = 'AnalysisMismatchError';
+  }
 }
 
 /**
@@ -91,13 +107,18 @@ export function redactRequest(
   options: RedactRequestOptions,
 ): ProviderChatRequest {
   const texts = requestTexts(request);
-  const { names, policy } = options;
+  const { names, policy, analyses } = options;
   if (names !== undefined && names.length !== texts.length) throw new NameTextMismatchError();
+  if (analyses !== undefined && analyses.length !== texts.length) throw new AnalysisMismatchError();
   const blocked: DetectionType[] = [];
   const redacted: RedactedText[] = [];
   for (const [i, text] of texts.entries()) {
     try {
-      redacted.push(redactMessage(text, mapping, names?.[i], policy));
+      redacted.push(
+        analyses === undefined
+          ? redactMessage(text, mapping, names?.[i], policy)
+          : applyAnalysis(text, analyses[i]!, mapping, policy),
+      );
     } catch (error) {
       if (!(error instanceof PolicyBlockedError)) throw error;
       blocked.push(...error.types);

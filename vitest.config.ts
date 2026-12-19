@@ -87,13 +87,17 @@ export default defineConfig({
       include: ['src/**/*.ts', 'eval/**/*.ts'],
       // Wiring only (read env or files, print, exit); every decision they
       // make is in a tested module. Testing them would mean spawning a process.
-      // The worker thread's entry runs only inside a thread, which the
-      // coverage run cannot see; its logic is serveNames (name-worker.ts).
+      // The worker threads' entries run only inside a thread, which the
+      // coverage run cannot see; their logic is serveNames (name-worker.ts)
+      // and serveAnalysis (detection-pool.ts).
       exclude: [
         'src/main.ts',
         'src/gateway/name-worker-entry.ts',
+        'src/gateway/detection-worker-entry.ts',
         'eval/run.ts',
         'eval/names-run.ts',
+        'eval/presidio-run.ts',
+        'eval/presidio-config.ts',
         'eval/check-held-out.ts',
       ],
       reporter: ['text', 'html'],

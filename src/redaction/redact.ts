@@ -29,6 +29,13 @@
 // most types - see variants.ts) and reserves their index (ADR-002), so a
 // real value of that type never lands on an index the model could later
 // confuse with this message's own wording.
+//
+// The work is split in two (ADR-061). analyseMessage() finds all of the
+// above and depends on nothing but the text: it is what the detection
+// workers run. applyAnalysis() takes its result and does everything that
+// depends on the request: reserving indices and assigning placeholders in
+// the mapping, allowed values and blocked types, and the RedactedText
+// brand. It always runs on the main thread, where the mapping lives.
 
 import { detect } from '../detection/detect.js';
 import { charAt, charBefore } from '../detection/digit-runs.js';
@@ -48,10 +55,12 @@ const BARE_UNDERSCORE_PATTERN = barePattern(ALL_NAMESPACES, '_');
 const BARE_SPACE_PATTERN = barePattern([...BARE_SPACE_NAMESPACES], ' ');
 
 /**
- * Text that has been through redactMessage() (or is Pseudonym's own fixed
- * text, see gateway/instruction.ts). A compile-time tag only: at run time it
- * is a plain string. Provider adapters accept nothing else, so text that
- * skipped redaction cannot be sent to a provider without a type error.
+ * Text that has been through applyAnalysis(), on the main thread (or is
+ * Pseudonym's own fixed text, see gateway/instruction.ts). A compile-time
+ * tag only: at run time it is a plain string. Provider adapters accept
+ * nothing else, so text that skipped redaction cannot be sent to a
+ * provider without a type error. A detection thread never makes one: it
+ * returns spans (ADR-061).
  */
 export type RedactedText = string & { readonly __brand: 'RedactedText' };
 
@@ -60,10 +69,22 @@ interface Span {
   readonly end: number;
 }
 
-interface ReplacementSpan extends Span {
+/** A span analyseMessage() found to replace. */
+export interface AnalysedSpan extends Span {
   readonly namespace: PlaceholderNamespace;
+  /** For a LITERAL, its own text; for a detection, its valueKey() (ADR-013). */
   readonly key: string;
-  readonly value: string;
+}
+
+/**
+ * What analyseMessage() finds in one text (ADR-061): nothing in it depends
+ * on the request's mapping or policy beyond the allowed types.
+ */
+export interface MessageAnalysis {
+  /** Loose variants typed as prose: each [namespace, index] is reserved (ADR-002). */
+  readonly reserved: readonly (readonly [PlaceholderNamespace, number])[];
+  /** Typed placeholders (LITERAL) and detections, in text order, never overlapping. */
+  readonly spans: readonly AnalysedSpan[];
 }
 
 const overlapsAny = (spans: readonly Span[], start: number, end: number): boolean =>
@@ -161,19 +182,20 @@ export function readsAs(type: DetectionType, value: string): boolean {
 // Loose variants overlapping a literal span are not "left as ordinary
 // prose": that text is about to become [LITERAL_N], so nothing ambiguous
 // remains in the output for them to reserve against.
-function reserveLooseVariants(
+function looseVariants(
   text: string,
   literalSpans: readonly Span[],
-  mapping: PlaceholderMapping,
-): void {
+): [PlaceholderNamespace, number][] {
+  const reserved: [PlaceholderNamespace, number][] = [];
   for (const pattern of [BARE_UNDERSCORE_PATTERN, BARE_SPACE_PATTERN]) {
     for (const match of text.matchAll(pattern)) {
       const start = match.index;
       const end = start + match[0].length;
       if (overlapsAny(literalSpans, start, end)) continue;
-      mapping.reserve(match[1]!.toUpperCase() as PlaceholderNamespace, Number(match[2]));
+      reserved.push([match[1]!.toUpperCase() as PlaceholderNamespace, Number(match[2])]);
     }
   }
+  return reserved;
 }
 
 /**
@@ -260,45 +282,80 @@ export function redactMessage(
   policy: RedactionPolicy = DEFAULT_POLICY,
 ): RedactedText {
   if (names !== undefined && names.text !== text) throw new NameTextMismatchError();
-  const literalSpans: ReplacementSpan[] = [...text.matchAll(LITERAL_PATTERN)].map((match) => ({
+  return applyAnalysis(text, analyseMessage(text, names?.spans, policy.allow), mapping, policy);
+}
+
+const NOTHING_ALLOWED: ReadonlySet<DetectionType> = new Set();
+
+/**
+ * The part of redactMessage() that depends only on `text` (ADR-061): its
+ * typed placeholders, the loose variants to reserve, and its detections cut
+ * around the literals, each with its value key. `names` are the name
+ * finder's spans in this text; `allow`, the policy's allowed types.
+ */
+export function analyseMessage(
+  text: string,
+  names?: readonly Span[],
+  allow: ReadonlySet<DetectionType> = NOTHING_ALLOWED,
+): MessageAnalysis {
+  const literalSpans: AnalysedSpan[] = [...text.matchAll(LITERAL_PATTERN)].map((match) => ({
     start: match.index,
     end: match.index + match[0].length,
     namespace: 'LITERAL',
     key: match[0],
-    value: match[0],
   }));
 
-  reserveLooseVariants(text, literalSpans, mapping);
-
-  const nameSpans = names && outsideLiterals(text, names.spans, literalSpans);
-  const detected = detect(text, nameSpans, policy.allow)
+  const nameSpans = names && outsideLiterals(text, names, literalSpans);
+  const detected: AnalysedSpan[] = detect(text, nameSpans, allow)
     .flatMap((d) => {
       if (!overlapsAny(literalSpans, d.start, d.end)) return [d];
       // Cut around the literal, never dropped: what lies outside it is
       // still a value (bug-log 58).
       return outsideLiterals(text, [d], literalSpans).map((piece) => ({ ...d, ...piece }));
     })
-    .map((d) => {
-      const value = text.slice(d.start, d.end);
-      return { start: d.start, end: d.end, type: d.type, key: valueKey(d.type, value), value };
-    })
-    .filter((d) => policy.allowValues.get(d.type)?.has(d.key) !== true);
+    .map((d) => ({
+      start: d.start,
+      end: d.end,
+      namespace: d.type,
+      key: valueKey(d.type, text.slice(d.start, d.end)),
+    }));
 
-  const blocked = detected.filter((d) => policy.block.has(d.type));
-  if (blocked.length > 0) throw new PolicyBlockedError(blocked.map((d) => d.type));
+  return {
+    reserved: looseVariants(text, literalSpans),
+    spans: [...literalSpans, ...detected].sort((a, b) => a.start - b.start),
+  };
+}
 
-  const detectionSpans: ReplacementSpan[] = detected.map(({ type, ...span }) => ({
-    ...span,
-    namespace: type,
-  }));
+/**
+ * The part of redactMessage() that depends on the request (ADR-061), on
+ * the main thread: reserves the analysis's loose variants in `mapping`,
+ * leaves allowed values as written, throws PolicyBlockedError if a blocked
+ * type is left (before anything is assigned), then replaces every span.
+ * `analysis` must be analyseMessage()'s for this exact `text`.
+ */
+export function applyAnalysis(
+  text: string,
+  analysis: MessageAnalysis,
+  mapping: PlaceholderMapping,
+  policy: RedactionPolicy = DEFAULT_POLICY,
+): RedactedText {
+  for (const [namespace, index] of analysis.reserved) mapping.reserve(namespace, index);
 
-  const spans = [...literalSpans, ...detectionSpans].sort((a, b) => a.start - b.start);
+  const spans = analysis.spans.filter(
+    (span) =>
+      span.namespace === 'LITERAL' ||
+      policy.allowValues.get(span.namespace)?.has(span.key) !== true,
+  );
+  const blocked = spans.flatMap((span) =>
+    span.namespace !== 'LITERAL' && policy.block.has(span.namespace) ? [span.namespace] : [],
+  );
+  if (blocked.length > 0) throw new PolicyBlockedError(blocked);
 
   let out = '';
   let cursor = 0;
   for (const span of spans) {
-    out +=
-      text.slice(cursor, span.start) + mapping.getOrAssign(span.namespace, span.key, span.value);
+    const value = text.slice(span.start, span.end);
+    out += text.slice(cursor, span.start) + mapping.getOrAssign(span.namespace, span.key, value);
     cursor = span.end;
   }
   return (out + text.slice(cursor)) as RedactedText;

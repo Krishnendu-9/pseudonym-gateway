@@ -15,11 +15,10 @@
 // thread's own errors are never read: an error from inside the model may
 // quote what it was given.
 
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import type { ScoredSpan } from '../detection/names/spans.js';
 import type { NameModel } from './names.js';
+import { threadEntry } from './thread-entry.js';
 
 /** From the gateway to the thread: the texts of one request. */
 export interface NameRequest {
@@ -242,11 +241,7 @@ export class WorkerNameModel implements NameModel {
  * does not inherit on its own.
  */
 export function workerEntry(moduleUrl: string): { entry: URL; execArgv: string[] } {
-  if (!moduleUrl.endsWith('.ts')) {
-    return { entry: new URL('./name-worker-entry.js', moduleUrl), execArgv: [] };
-  }
-  const tsx = pathToFileURL(createRequire(moduleUrl).resolve('tsx')).href;
-  return { entry: new URL('./name-worker-entry.ts', moduleUrl), execArgv: ['--import', tsx] };
+  return threadEntry(moduleUrl, 'name-worker-entry');
 }
 
 /** Starts B in its thread on the model in `dir` (files already checked by loadNameModel). */

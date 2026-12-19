@@ -3,6 +3,7 @@
 // in memory.
 
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
+import type { PoolWorker } from '../../src/gateway/detection-pool.js';
 import { buildServer, type ServerConfig } from '../../src/gateway/server.js';
 import type { ChatProvider } from '../../src/providers/provider.js';
 import { createOllamaProvider } from '../../src/providers/ollama.js';
@@ -28,6 +29,8 @@ export async function startTestGateway(
     apiKey?: string;
     /** Replaces the Ollama adapter (the mock server still starts, unused). */
     chatProvider?: ChatProvider;
+    /** With `detection` set: starts each detection thread (default: real threads). */
+    startDetectionWorker?: () => PoolWorker;
   } = {},
 ): Promise<TestGateway> {
   const provider = await startMockProvider();
@@ -39,6 +42,7 @@ export async function startTestGateway(
     maxStreamBytes = 33_554_432,
     apiKey,
     chatProvider,
+    startDetectionWorker,
     ...config
   } = overrides;
   const app = buildServer(
@@ -61,6 +65,7 @@ export async function startTestGateway(
         maxResponseBytes,
         maxStreamBytes,
       }),
+    startDetectionWorker,
   );
   app.addHook('onError', async (_request, _reply, error) => {
     errors.push(error);

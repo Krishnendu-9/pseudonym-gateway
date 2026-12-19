@@ -9,6 +9,9 @@ import {
   baseUrlWarning,
   chatProvider,
   clientTokenWarning,
+  DETECTION_MAX_QUEUE_DEFAULT,
+  DETECTION_TIMEOUT_MS_DEFAULT,
+  detectionOptions,
   metricsWarning,
   modelNameWarning,
   nameOptions,
@@ -32,6 +35,9 @@ const env = loadEnv({
   PSEUDONYM_PLACEHOLDER_INSTRUCTION: 'false',
   PSEUDONYM_NAMES_TIMEOUT_MS: '1005',
   PSEUDONYM_NAMES_MAX_QUEUE: '1006',
+  PSEUDONYM_DETECTION_WORKERS: '7',
+  PSEUDONYM_DETECTION_MAX_QUEUE: '1007',
+  PSEUDONYM_DETECTION_TIMEOUT_MS: '1008',
 });
 
 describe('providerConfig', () => {
@@ -90,6 +96,7 @@ describe('serverConfig', () => {
       restoreInUnsafeRegions: true,
       placeholderInstruction: false,
       logLevel: 'warn',
+      detection: { workers: 7, maxQueue: 1007, timeoutMs: 1008 },
     });
   });
 
@@ -114,6 +121,27 @@ describe('serverConfig', () => {
       }),
     );
     expect(config.gatewayToken).toBe(token);
+  });
+});
+
+describe('detectionOptions (ADR-061)', () => {
+  const bare = loadEnv({ PSEUDONYM_MODEL: 'qwen3:8b' });
+
+  it('defaults: CPUs minus one (1 to 4) threads, a queue of 64, 30 s', () => {
+    expect([1, 3, 12].map((cpus) => detectionOptions(bare, cpus))).toEqual([
+      { workers: 1, maxQueue: 64, timeoutMs: 30_000 },
+      { workers: 2, maxQueue: 64, timeoutMs: 30_000 },
+      { workers: 4, maxQueue: 64, timeoutMs: 30_000 },
+    ]);
+    expect([DETECTION_MAX_QUEUE_DEFAULT, DETECTION_TIMEOUT_MS_DEFAULT]).toEqual([64, 30_000]);
+  });
+
+  it("without a CPU count, this machine's", () => {
+    expect(detectionOptions(bare).workers).toBeGreaterThanOrEqual(1);
+  });
+
+  it('serverConfig always sets it: every started gateway uses the pool', () => {
+    expect(serverConfig(bare).detection).toEqual(detectionOptions(bare));
   });
 });
 
