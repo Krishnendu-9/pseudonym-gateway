@@ -185,12 +185,12 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-053](#adr-053) | Shutting down without cutting requests in flight                                                     | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-054](#adr-054) | Moving off Node 22 before its end of life                                                            | 2026-11-30 | proposed                                                              | —                                                                                                                                                                                                       |
 | [ADR-055](#adr-055) | The README keeps the overview; the measured results move to docs                                     | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
-| [ADR-056](#adr-056) | Measuring what the gateway itself costs a request                                                    | 2026-12-01 | proposed (plan; to be committed before the run)                       | in place 2026-12-18 (what the check runs already show); in place 2026-12-19 (which Node)                                                                                                                |
+| [ADR-056](#adr-056) | Measuring what the gateway itself costs a request                                                    | 2026-12-01 | measured 2026-12-20 (plan committed before the run)                   | in place 2026-12-18 (what the check runs already show); in place 2026-12-19 (which Node); result 2026-12-20                                                                                             |
 | [ADR-057](#adr-057) | A per-type policy: redact, block or allow, and allowed values                                        | 2026-12-01 | accepted (the user's decision)                                        | amendment 2026-12-18 (a start-up warning for allowed values that never match)                                                                                                                           |
 | [ADR-058](#adr-058) | Opt-in metrics with counts and timings only                                                          | 2026-12-01 | accepted (the user's decision)                                        | amendment 2026-12-18 (how started streams end)                                                                                                                                                          |
 | [ADR-059](#adr-059) | A local playground against a stub provider                                                           | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-060](#adr-060) | Vitest 5.1.2, for two advisories in 5.0.2                                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
-| [ADR-061](#adr-061) | Detection in a pool of worker threads, behind a bounded queue                                        | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-061](#adr-061) | Detection in a pool of worker threads, behind a bounded queue                                        | 2026-12-19 | accepted (the user's decision)                                        | result 2026-12-20 (kept; bug 79 closed)                                                                                                                                                                 |
 | [ADR-062](#adr-062) | Comparing detection with Microsoft Presidio, on three datasets                                       | 2026-12-19 | proposed (plan; to be committed before the run)                       | —                                                                                                                                                                                                       |
 | [ADR-063](#adr-063) | A static demo page that runs the real code in the browser                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 
@@ -16162,6 +16162,17 @@ figures are published as they are.
 - Not covered: streaming, names on (ADR-036 measured those separately),
   real providers' own latency, other machines.
 
+**Measured, 2026-12-20 (added after the runs; the plan above is
+unchanged).** Three "before" runs at commit `0712312` and three "after"
+runs at commit `230b78e`, by the plan: Node 22.23.3 called by path, the
+i5-12450H on mains power, nothing else heavy running. The rule fired in
+all three "before" runs: at 240 KiB with 16 clients the event-loop p99
+was 9.8 to 10.2 s and 75, 79 and 86 of 200 requests failed. So part 2b,
+the detection pool (ADR-061), is kept. Every table is in
+[Measured results](results.md#what-the-gateway-itself-costs-a-request).
+The "before" runs were made after the later commits had been made
+locally, before any was pushed.
+
 ---
 
 <a id="adr-057"></a>
@@ -16567,6 +16578,13 @@ on all requests in flight.
 - Bug 79 counts as fixed when ADR-056's "after" runs show no failed
   request and an event-loop p99 of at most 100 ms at 240 KiB × 16. A
   test guards that a burst of large requests does not stall the loop.
+
+**Result, 2026-12-20 (added after ADR-056's runs).** ADR-056's rule
+fired in all three "before" runs, so this change stays. The "after" runs
+had no failed request in any scenario and an event-loop p99 of at most
+25 ms at 240 KiB × 16, so bug 79 is closed. With one client sending
+1 KiB the pool costs a little: p50 6.3 → 7.0 ms
+([Measured results](results.md#what-the-gateway-itself-costs-a-request)).
 
 ---
 

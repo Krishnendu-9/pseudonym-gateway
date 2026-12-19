@@ -3318,7 +3318,7 @@ server" (they hung before the fix), and "closes idle connections every
 100 ms while draining". Mutations SD5 and SD6 in
 `scripts/mutations/shutdown.ts`.
 
-## 79. Large requests at once turn into 502s: the event loop stalls past the provider's keep-alive timeout (2026-12-01, found by the first runs of `scripts/bench.ts`; open)
+## 79. Large requests at once turn into 502s: the event loop stalls past the provider's keep-alive timeout (2026-12-01, found by the first runs of `scripts/bench.ts`; fixed by ADR-061, closed 2026-12-20 by ADR-056's measured runs)
 
 **Symptom:** the benchmark's check runs (`--quick`, not a measurement),
 three runs on 2026-12-01: with 16 clients each sending a 240 KiB message,
@@ -3361,6 +3361,14 @@ in time gets a 503, never a send without it. One `--quick` check on
 2026-12-19 saw no failed request; like every `--quick` run it is not a
 measurement, and its figures are not published (ADR-056). The "after"
 runs decide.
+
+**Closed, 2026-12-20:** ADR-056's measured runs, three without the pool
+(commit `0712312`) and three with it (commit `230b78e`), Node 22.23.3,
+the i5-12450H. At 240 KiB with 16 clients: without the pool 75, 79 and
+86 of 200 requests failed with 502 and the event loop was held for up to
+10.2 s; with it, none failed in any scenario and the event loop's p99
+was 25 ms at most, inside ADR-061's condition (no failed request, p99 at
+most 100 ms). The tables: [Measured results](results.md#what-the-gateway-itself-costs-a-request).
 
 **Guarded by:** `scripts/bench.ts` reproduces it (16 clients, 240 KiB,
 the stub's default keep-alive) and counts failures by status and by the

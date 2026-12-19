@@ -13,9 +13,10 @@ detects before it reaches an LLM, and restores it in the reply.**
 > image contains and that it serves. Added since (2026-11-30 to
 > 2026-12-19): an optional client token, a drain on shutdown, a per-type
 > policy, opt-in metrics, a local playground, detection in a pool of
-> worker threads and a browser demo. A gateway benchmark and a comparison
-> with Microsoft Presidio are written, but neither measured run has
-> happened, so no performance or comparison figure is published yet.
+> worker threads and a browser demo. The gateway benchmark was measured
+> on 2026-12-20 (one laptop, Node 22). A comparison with Microsoft
+> Presidio is written, but its measured run has not happened, so no
+> comparison figure is published yet.
 
 ---
 
@@ -154,7 +155,11 @@ with the alternatives rejected: [Design](docs/design.md).
 - **Detection off the event loop.** Each text is analysed in a pool of
   worker threads behind a bounded queue, so large requests cannot stall
   the gateway; a full queue gets a 503, and nothing is sent
-  ([ADR-061](docs/decisions.md#adr-061)).
+  ([ADR-061](docs/decisions.md#adr-061)). Measured on 2026-12-20 on an
+  Intel i5-12450H with Node 22, 16 clients each sending 240 KiB: 0 of 200
+  requests failed and the event loop's p99 was 25 ms, against 75 to 86
+  failures and a 10.2 s stall without the pool
+  ([what the gateway costs a request](docs/results.md#what-the-gateway-itself-costs-a-request)).
 - **The compiler guards the boundary.** Provider adapters accept only
   `RedactedText`, a branded string type that the redaction step returns,
   so text that skipped redaction cannot reach a provider without a type

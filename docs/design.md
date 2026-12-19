@@ -122,7 +122,11 @@ bounded queue. A thread only analyses: it returns spans and value keys,
 and the main thread assigns placeholders. So the mapping never crosses a
 thread, and the type that marks text as redacted is still made in one
 place. A full queue, a timeout or a crashed thread gives a 503, and
-nothing reaches the provider.
+nothing reaches the provider. Measured on 2026-12-20, with 16 clients
+each sending 240 KiB: without the pool, 75 to 86 of 200 requests failed
+and the event loop stalled for 10.2 s; with it, none failed and the
+loop's p99 was 25 ms. A single request is no faster
+([results](results.md#what-the-gateway-itself-costs-a-request)).
 
 ## Errors and logs
 

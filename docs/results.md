@@ -1,6 +1,7 @@
 # Measured results
 
-Every detection figure Pseudonym publishes, and how each was measured.
+Every detection figure Pseudonym publishes, and how each was measured,
+and at the end what the gateway itself costs a request.
 Moved here from the README on 2026-12-01 so that the README stays short
 ([ADR-055](decisions.md#adr-055)); the README keeps a few headline
 figures, all of them checked against the sources below. The text is the
@@ -262,3 +263,78 @@ nothing about whether Gemini keeps `[PERSON_1]`. Not run end to end: a
 streamed answer, and a request the gateway refuses because the provider
 does not accept one of its parameters
 ([ADR-041](decisions.md#adr-041), section 17).
+
+## What the gateway itself costs a request
+
+Measured on 2026-12-20 (India time; the output files carry the UTC
+date, 2026-12-19) by the plan in [ADR-056](decisions.md#adr-056),
+committed before the runs: `scripts/bench.ts` on Node 22.23.3, on an
+Intel Core i5-12450H (12 logical CPUs, 16 GiB), on mains power, with
+nothing else heavy running. The real gateway (non-streaming, names off,
+logging to a discarding stream) runs on the main thread; a stub provider
+that echoes the last message, and the load generator, run in a worker
+thread. Each scenario sends the same requests straight to the stub
+first, so the two latencies sit side by side; percentiles do not
+subtract. Three runs each. **Every figure is the worst of the three**:
+latency and event-loop delay rounded up, requests per second cut
+([ADR-049](decisions.md#adr-049)).
+
+**Before:** commit `0712312`, without the detection pool; detection ran
+on the event loop.
+
+| Message | Clients | Requests | Straight to the stub, p50 / p99 ms | Through the gateway, p50 / p99 ms | Gateway requests/s | Event loop p99 / max ms | Failed requests (each run) |
+| ------- | ------- | -------- | ---------------------------------- | --------------------------------- | ------------------ | ----------------------- | -------------------------- |
+| 1 KiB   | 1       | 2,000    | 0.8 / 2.7                          | 6.3 / 13                          | 147                | 18 / 22                 | 0, 0, 0                    |
+| 1 KiB   | 16      | 2,000    | 3.1 / 13                           | 90 / 134                          | 174                | 65 / 112                | 0, 0, 0                    |
+| 16 KiB  | 1       | 1,000    | 0.5 / 3.9                          | 54 / 76                           | 18                 | 76 / 110                | 0, 0, 0                    |
+| 16 KiB  | 16      | 1,000    | 5.4 / 12                           | 934 / 1,283                       | 17                 | 628 / 762               | 0, 0, 0                    |
+| 240 KiB | 1       | 200      | 2.2 / 7.1                          | 703 / 835                         | 1.4                | 775 / 837               | 0, 0, 0                    |
+| 240 KiB | 16      | 200      | 38 / 46                            | 10,978 / 16,974                   | 1.4                | 10,226 / 10,226         | 75, 79, 86                 |
+
+Every failure was a 502, logged by the gateway as `unavailable`.
+
+**After:** commit `230b78e`, with detection in a pool of worker threads
+([ADR-061](decisions.md#adr-061)); four threads on this machine, the
+default's maximum.
+
+| Message | Clients | Requests | Straight to the stub, p50 / p99 ms | Through the gateway, p50 / p99 ms | Gateway requests/s | Event loop p99 / max ms | Failed requests (each run) |
+| ------- | ------- | -------- | ---------------------------------- | --------------------------------- | ------------------ | ----------------------- | -------------------------- |
+| 1 KiB   | 1       | 2,000    | 0.6 / 2.9                          | 7.0 / 13                          | 132                | 17 / 23                 | 0, 0, 0                    |
+| 1 KiB   | 16      | 2,000    | 3.1 / 18                           | 22 / 33                           | 713                | 12 / 14                 | 0, 0, 0                    |
+| 16 KiB  | 1       | 1,000    | 0.5 / 3.1                          | 57 / 83                           | 17                 | 23 / 34                 | 0, 0, 0                    |
+| 16 KiB  | 16      | 1,000    | 5.3 / 12                           | 190 / 226                         | 83                 | 25 / 27                 | 0, 0, 0                    |
+| 240 KiB | 1       | 200      | 2.0 / 6.6                          | 678 / 764                         | 1.4                | 22 / 29                 | 0, 0, 0                    |
+| 240 KiB | 16      | 200      | 37 / 52                            | 2,802 / 3,728                     | 5.2                | 25 / 49                 | 0, 0, 0                    |
+
+**What it shows:**
+
+- **ADR-056's rule fired in every "before" run:** at 240 KiB with 16
+  clients the event loop was held for 10.2 s, against a limit of
+  100 ms, and 75 to 86 of the 200 requests failed. That is
+  bug 79 in the [bug log](bug-log.md), measured. With the pool, no request failed in any scenario and the
+  event loop's p99 was 25 ms at most, which meets the condition
+  ADR-061 set for closing the bug.
+- **The pool does not make one request faster.** A 240 KiB message on
+  its own takes about 0.7 s either way, most of it redaction.
+  What changes is concurrency. Up to four requests are analysed at once,
+  and the event loop stays free meanwhile. At 16 clients the gateway's
+  p99 fell from 17.0 s to 3.7 s at 240 KiB and from 1.3 s to 0.23 s at
+  16 KiB, and requests per second rose from 174 to 713 at 1 KiB.
+- **The pool's cost is the hop to a thread.** With one client sending
+  1 KiB, the gateway's p50 went from 6.3 to 7.0 ms and its rate from 147
+  to 132 requests per second.
+- **What a small request pays through the gateway:** a 1 KiB message
+  from one client took 7.0 ms at p50 through the gateway, against 0.6 ms
+  straight to the stub.
+- **Event-loop figures under about 20 ms are the monitor's floor on this
+  machine.** It samples every 10 ms, and a gateway serving one small
+  request at a time still shows 17 to 23 ms.
+- **The failures depend on the stub.** They came from its 5 s keep-alive
+  running out during the stall. The stall is the gateway's own; how many
+  requests a real provider would fail depends on its own timeout (ADR-056).
+- **Not covered:** streaming, names on, real providers' latency, other
+  machines.
+
+The "before" runs were made at commit `0712312` after the later commits
+had been made locally but before any was pushed. The rule fired in all
+three, so the pool was kept, as ADR-061 requires.

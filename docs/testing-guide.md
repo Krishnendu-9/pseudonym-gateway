@@ -5059,3 +5059,42 @@ answers equal `analyseMessage()` run inline. The image built from the
 Dockerfile passed all 40 of `scripts/docker-smoke.ts`'s checks, names
 off and on, so the pool's thread entry is in the image and serves
 requests.
+
+## The gateway benchmark (2026-12-20, ADR-056, bug-log 79)
+
+`scripts/bench.ts` measures what the gateway adds to a request. The real
+gateway runs on the main thread; a stub provider that echoes the last
+message, and the load generator, run in a worker thread, so the
+event-loop figure is the gateway's alone. Six scenarios (1 KiB, 16 KiB
+and 240 KiB, each with 1 and 16 clients), each sent straight to the stub
+first and then through the gateway. It prints a table and, with `--out`,
+writes the figures to a JSON file.
+
+- **A check run:** `npx tsx scripts/bench.ts --quick`. Fewer requests,
+  for seeing that the tool works. Never a measurement, and its figures
+  are never published (ADR-056).
+- **A measured run**, as ADR-056 fixes it: the Node in `.nvmrc`, called
+  by path (`npx tsx` would take whichever Node is first on the path), on
+  mains power with nothing else heavy running, three times, with the
+  output outside the repository. In PowerShell:
+
+  ```powershell
+  & "$env:LOCALAPPDATA\nvm\v22.23.3\node.exe" --import tsx scripts/bench.ts --out "$env:TEMP\bench-1.json"
+  ```
+
+- **Measuring an earlier commit** without touching the working tree:
+  `git archive <commit>` into a folder outside the repository, then
+  `npm ci` there, and run the same command in that folder.
+- **Reading three runs:** every published figure is the worst of the
+  three, with latency and delay rounded up and requests per second cut
+  (ADR-049). Event-loop figures under about 20 ms are the monitor's floor
+  on the measuring machine (it samples every 10 ms).
+
+**The measured runs (2026-12-20):** three at commit `0712312`, before the
+detection pool, and three at `230b78e`, with it, on the i5-12450H with
+Node 22.23.3. ADR-056's rule fired in every "before" run (75, 79 and 86
+of 200 requests failed at 240 KiB with 16 clients); the "after" runs had
+no failure and an event-loop p99 of at most 25 ms, so bug 79 is closed.
+The tables: [Measured results](results.md#what-the-gateway-itself-costs-a-request).
+`test/integration/detection-pool.timing.test.ts` guards the same shape
+on every run of the suite.
