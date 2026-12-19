@@ -11,10 +11,11 @@ detects before it reaches an LLM, and restores it in the reply.**
 > second provider (Gemini's OpenAI-compatible endpoint) and a Docker image
 > are built. CI runs the checks, tests and evaluation, and checks what the
 > image contains and that it serves. Added since (2026-11-30 to
-> 2026-12-18): an optional client token, a drain on shutdown, a per-type
-> policy, opt-in metrics and a local playground. A gateway benchmark is
-> written but its measured run has not happened, so no performance figure
-> is published yet.
+> 2026-12-19): an optional client token, a drain on shutdown, a per-type
+> policy, opt-in metrics, a local playground, detection in a pool of
+> worker threads and a browser demo. A gateway benchmark and a comparison
+> with Microsoft Presidio are written, but neither measured run has
+> happened, so no performance or comparison figure is published yet.
 
 ---
 
@@ -111,7 +112,8 @@ what the model does with placeholders: [Measured results](docs/results.md).
 ## How it works
 
 The path of one request, with the module and the decision behind each
-step: [Architecture](docs/architecture.md).
+step: [Architecture](docs/architecture.md). The design on one page,
+with the alternatives rejected: [Design](docs/design.md).
 
 - **Stateless and deterministic.** Chat APIs resend the whole history on
   every request, so Pseudonym redacts all of it again each time: values
@@ -149,6 +151,10 @@ step: [Architecture](docs/architecture.md).
   request whose names cannot be found gets a 503 rather than being sent
   without them ([ADR-014](docs/decisions.md#adr-014),
   [ADR-037](docs/decisions.md#adr-037)).
+- **Detection off the event loop.** Each text is analysed in a pool of
+  worker threads behind a bounded queue, so large requests cannot stall
+  the gateway; a full queue gets a 503, and nothing is sent
+  ([ADR-061](docs/decisions.md#adr-061)).
 - **The compiler guards the boundary.** Provider adapters accept only
   `RedactedText`, a branded string type that the redaction step returns,
   so text that skipped redaction cannot reach a provider without a type
@@ -193,7 +199,14 @@ step: [Architecture](docs/architecture.md).
 
 ## Quick start
 
-**To see it without a model:** `npm install`, then `npm run playground`,
+**To try it without installing anything:** [the demo
+page](https://krishnendu-9.github.io/pseudonym-gateway/) runs the real
+detection, redaction and restoration code in your browser, with a stub in
+place of a model; nothing you type leaves the page
+([ADR-063](docs/decisions.md#adr-063)). It shows the redaction code, not
+the gateway around it.
+
+**To see the gateway without a model:** `npm install`, then `npm run playground`,
 and open http://127.0.0.1:4000/. A page sends a message through the real
 gateway to a stub provider and shows, side by side, what you sent, what
 the provider saw, what it answered and what came back. It can also show
@@ -263,9 +276,11 @@ Every entry in full: [Threat model](docs/threat-model.md).
 
 ## Documentation
 
+- [Design](docs/design.md): the design on one page: goals, the main
+  decisions, what was rejected and why, and the weak points. Start here.
 - [Architecture](docs/architecture.md): a request's path through the
   gateway, the module map, and where each guarantee is enforced and
-  tested. Start here.
+  tested.
 - [Measured results](docs/results.md): every table, both datasets, the
   model measurement and the choice of name detector;
   [notes](docs/results-notes.md) on reading them.

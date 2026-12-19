@@ -3354,9 +3354,22 @@ will be. Not a fix: retrying the POST (the provider may already have it)
 or shortening the client's keep-alive (its timers cannot fire while the
 loop is blocked either).
 
-**Guarded by:** nothing yet. `scripts/bench.ts` reproduces it (16
-clients, 240 KiB, the stub's default keep-alive) and counts failures by
-status and by the gateway's logged kind.
+**Fix built, 2026-12-19 (not committed; closed only by ADR-056's "after"
+runs):** [ADR-061](decisions.md#adr-061). Detection runs in a pool of
+worker threads behind a bounded queue; a request that cannot be analysed
+in time gets a 503, never a send without it. One `--quick` check on
+2026-12-19 saw no failed request; like every `--quick` run it is not a
+measurement, and its figures are not published (ADR-056). The "after"
+runs decide.
+
+**Guarded by:** `scripts/bench.ts` reproduces it (16 clients, 240 KiB,
+the stub's default keep-alive) and counts failures by status and by the
+gateway's logged kind. Since ADR-061,
+`test/integration/detection-pool.timing.test.ts`: sixteen 240 KiB
+requests through the pool must never delay the event loop by half the
+time one inline redaction of the same text takes, measured in the same
+run (mutation DP7, which keeps the pool but redacts on the loop again,
+fails it).
 
 ## 80. Allowing emails sent an Aadhaar number written inside an address (2026-12-01, ADR-057; fixed before commit)
 
@@ -3497,3 +3510,70 @@ its spaces, as it already did for the Aadhaar number.
 
 **Guarded by:** the same test, `test/integration/metrics.test.ts`,
 "never holds a value from a request (canary)".
+
+## 85. Bug 83's new test timed out opening the stream under coverage (2026-12-19, found by a full run)
+
+**Symptom:** a coverage run, after Vitest went to 5.1.2 (ADR-060): one
+failure, `timeout-after-gc.test.ts`, "a stream that goes quiet after its
+first chunk fails with timeout", with `ProviderError: provider timeout`
+thrown where the test opens the stream, before the collection it is
+about. The same test had passed in every run before, on Node 22 and 26.
+
+**Root cause:** the test gave the provider a 300 ms timeout, and its
+comment said a short one was enough because it only waits for the
+timeout to fire. Not so: opening the stream waits for the headers and
+the first chunk under that same timeout, and under coverage they did not
+always arrive within 300 ms. The same mistake as bug 47, which is why
+`SUCCESS_DEADLINE_MS` exists; this test was written without it.
+
+**Fix:** the test uses `SUCCESS_DEADLINE_MS` (2 s), and its guard
+against a hang is five timeouts instead of a fixed 5 s. Its header
+comment, which still gave bug 83's first explanation (`AbortSignal.any`
+held weakly), now gives the one the bug-log entry ends with.
+
+**Guarded by:** the test itself; it still fails on Node 22 without bug
+83's fix (checked again after this change).
+
+## 86. A client that left cleared its job's deadline in the detection pool (2026-12-19, ADR-061; fixed before any test ran)
+
+**Symptom:** none seen; found by reading the first draft of
+`src/gateway/detection-pool.ts` before its tests were written. A client
+that disconnected while a thread was analysing its request would leave
+that thread busy for as long as the analysis took, with no limit.
+
+**Root cause:** the deadline timer was cleared when a job was settled,
+and a client leaving settles its job at once. For a job already in a
+thread, that removed the only thing that stops a thread stuck on an
+input that never finishes, so the pool would lose that thread for good.
+
+**Fix:** the deadline belongs to the job's time in the queue or in a
+thread, not to the client's wait: it is cleared only when the job leaves
+the queue, when its thread answers, or when its thread exits. A job
+past its deadline still in a thread has the thread stopped and replaced.
+
+**Guarded by:** "a left client's analysis that never finishes is still
+stopped at the deadline" (`test/unit/gateway/detection-pool.test.ts`);
+mutation DP5 brings the bug back.
+
+## 87. The Presidio comparison's names-on column refused its second text (2026-12-19, ADR-062; fixed before any result was seen)
+
+**Symptom:** the comparison's plumbing check with `--names` stopped on
+its second text: name detection answered `queue_full`, though the script
+sends one text at a time and waits for each answer.
+
+**Root cause:** `NameDetector` frees itself one microtask after it
+answers: it resolves the caller's promise first, then marks itself idle
+and takes the next job. A caller that sends its next text straight after
+`await` runs inside that gap, finds the detector still busy, and with a
+queue of 0 is refused. The gateway is not affected: each request calls
+the detector once, from its own I/O callback, never inside that gap, and
+its queue is larger than 0 by default.
+
+**Fix:** the comparison script gives the detector a queue of 1. The
+detector itself is unchanged.
+
+**Guarded by:** the comparison's own plumbing check (`--quick --names`),
+which ran its names-on texts (20 per dataset) without a refusal after
+the fix, and stops on the first refusal. No unit test: the script is
+wiring, outside the coverage gate. The detector's queue rules are tested
+in `test/unit/gateway/names.test.ts`.

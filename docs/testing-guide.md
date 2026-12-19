@@ -4818,3 +4818,244 @@ lint and format check exit 0; `npm test` 3,696 passed and 1 skipped (the
 skipped in 125 files at 100% (4,914 statements, 2,522 branches, 1,318
 functions, 4,129 lines); `npm run eval` OK, every count matches the
 baseline. Not run: the suite with the Node in `.nvmrc`.
+
+## The detection pool (2026-12-19, ADR-061, bug-log 79 and 86)
+
+Detection moved off the event loop into worker threads. The split is in
+`src/redaction/redact.ts`: `analyseMessage()` (pure: detection, literals,
+loose variants, value keys) runs in a thread; `applyAnalysis()` (the
+mapping, the policy, the `RedactedText` brand) runs on the main thread
+only. Three layers of tests:
+
+### The split itself
+
+- `redact-request.test.ts`: `redactRequest` given the analyses of its
+  texts produces exactly what it produces without them, policies and
+  names included; a wrong number of analyses is `AnalysisMismatchError`
+  (a 500), never a send.
+- `redactMessage` is now `applyAnalysis(analyseMessage(...))`, so every
+  existing redaction test covers the composed path, and `npm run eval`
+  still matches its baseline count for count.
+
+### The pool (`test/unit/gateway/detection-pool.test.ts`, 29 tests)
+
+Fake threads (`test/support/fake-detection-worker.ts`) answer when the
+test says so, with the real `analyseMessage()`, so every state can be
+reached on purpose:
+
+- **Start-up:** ready only once every thread says so; a thread that
+  exits first, or a start past its timeout, refuses start-up
+  (`DetectionStartError`); a thread that fails to start is never
+  replaced.
+- **Queue:** requests wait while every thread is busy and go out in
+  order; a full queue refuses at once (`queue_full`); a queue of 0 still
+  takes a request an idle thread can start.
+- **Answers:** an answer that does not fit its texts (`fitsTexts`: spans
+  out of order, overlapping, past the end, an unknown namespace, a
+  reserved index that is not an index) is `AnalysisFailed`, a 500; a
+  thread that answers "failed" keeps serving.
+- **Deadlines and clients that leave:** a request still queued at its
+  deadline is never sent; one running at its deadline has its thread
+  stopped and replaced; a client that leaves while queued or running is
+  refused, its answer ignored. Bug 86: a left client's analysis that
+  never finishes is still stopped at the deadline.
+- **Crashes and close:** a crash with or without a request on the thread
+  replaces it; a replacement that cannot start is not replaced, and with
+  no thread left the pool is unhealthy and refuses everything; `close()`
+  refuses everything waiting or running and stops every thread.
+
+### Through the real gateway (`test/integration/detection-pool.test.ts`, 11 tests)
+
+Real threads (the `.ts` entry through `--import tsx`):
+
+- every no-leak history, inline and pooled: identical bytes sent to the
+  provider, identical status and answer; the same streamed (first 30
+  histories, cut every 3 characters), and with the policy
+  `IP:allow,PAN:block` (both 422s and 200s occur);
+- names on (a fake model): the threads get the name spans, and
+  `[PERSON_1]` is sent;
+- a thread that throws at load refuses start-up, and the gateway is
+  unhealthy;
+- overload with one thread and a queue of 0: a 200 KiB request and a
+  small one give a 200 and a 503 (`detection_unavailable`,
+  `Retry-After: 2`), and the provider is called once;
+- with fake threads: `/health` goes from 200 to 503 when the last thread
+  is gone, a crash mid-request is a 503 with the provider never called,
+  and a malformed answer is a 500.
+
+### The timing test (`detection-pool.timing.test.ts`)
+
+Bug 79's shape: sixteen 240 KiB requests at once through a pool of two
+threads. It never compares with a wall-clock limit. In the same run it
+measures one inline redaction of the same text (the fastest of three),
+and the event loop's largest delay during the burst must be under half
+of that. With redaction back on the loop (DP7), the delay is at least
+one whole redaction, so the test fails.
+
+### Mutations (`scripts/mutations/detection-pool.ts`, 12 of 12 caught)
+
+| Id   | Mutation                                                            | Failed  |
+| ---- | ------------------------------------------------------------------- | ------- |
+| DP1  | the queue is never full: overload waits without limit               | 3 of 94 |
+| DP2  | a deadline never stops the thread still running its job             | 2 of 94 |
+| DP3  | a crashed thread is treated as one that never started: not replaced | 7 of 94 |
+| DP4  | a thread's answer is used without checking it fits its texts        | 1 of 94 |
+| DP5  | settling a job clears its deadline (bug 86)                         | 1 of 94 |
+| DP6  | spans out of order or overlapping are accepted                      | 1 of 94 |
+| DP7  | the pool's analyses are not used: redaction on the event loop       | 1 of 1  |
+| DP8  | health ignores the pool                                             | 1 of 94 |
+| DP9  | start-up does not wait for the threads                              | 2 of 94 |
+| DP10 | the threads never get the name spans                                | 1 of 94 |
+| DP11 | the threads never get the policy's allowed types                    | 1 of 94 |
+| DP12 | a started gateway has no pool (`serverConfig` leaves it out)        | 2 of 94 |
+
+DP7 runs the timing test alone. The other two lists that touch the
+changed lines were run again: `policy.ts` 23 of 23 (PO2 to PO4 and PO17
+retargeted to the split; PO3 and PO4 again after Prettier wrapped their
+line) and `option3-4b.ts` 31 of 31 (its redaction block retargeted).
+
+### The gate (2026-12-19)
+
+On this machine's Node 26.13.0, Vitest started from `E:\`: typecheck,
+lint and format check exit 0; `npm test` 3,779 passed and 1 skipped (the
+`.nvmrc`-only check) of 3,780 in 147 files; coverage 3,686 passed and 1
+skipped in 129 files at 100% (5,125 statements, 2,657 branches, 1,374
+functions, 4,303 lines; the thread's two-line entry file is excluded,
+since coverage cannot see inside a thread); `npm run
+eval` OK, every count matches the baseline. Not run: the suite with the
+Node in `.nvmrc`, and ADR-056's measured runs, which decide whether bug
+79 is closed.
+
+## Comparing with Presidio (2026-12-19, ADR-062, bug-log 87)
+
+ADR-062 is the plan; its measured run comes after the plan is committed.
+What is tested, and how to run it.
+
+### Tests (`test/unit/eval/presidio/`, 65 tests)
+
+- `presidio.test.ts`:
+  - code-point offsets become UTF-16 offsets, checked with a character
+    outside the Basic Multilingual Plane;
+  - every mapped entity names a type scored here; an unmapped one is kept
+    with a prefix (a built-in property name like `constructor` included),
+    so it counts as covering text but is never scored as a type;
+  - every malformed answer is refused by entry index, never scored;
+  - the score threshold;
+  - a text never fetched is an error, not "nothing found";
+  - `enableRecognizers` changes exactly the named entries' `enabled`
+    lines, and refuses a missing, doubled or already-on entry.
+- `ai4privacy.test.ts`:
+  - the label map, in full;
+  - a record becomes one user message whose pieces require their letters
+    and digits;
+  - unmapped labels, and mapped spans with no letter or digit, are
+    ignored;
+  - code-point offsets;
+  - every reason a record is left out;
+  - the seeded sample is distinct, ascending, spread over the range and
+    repeatable;
+  - `withoutIgnored` drops only detections that touch ignored spans and
+    no labelled value.
+- `compare.test.ts`: over-redactions of any type, NOT pieces included;
+  the table, cell for cell; and a refusal to compare systems that scored
+  different datasets.
+
+### Running it
+
+Docker Desktop running; the dataset downloaded outside the repository:
+
+```powershell
+$data = "$env:TEMP\ai4privacy"; New-Item -ItemType Directory -Force $data | Out-Null
+Invoke-WebRequest "https://huggingface.co/datasets/ai4privacy/pii-masking-200k/resolve/main/english_pii_43k.jsonl?download=true" -OutFile "$data\english_pii_43k.jsonl"
+```
+
+The run refuses a file whose SHA-256 is not the one ADR-062 pinned. Then
+the two containers (same image, pinned by digest), bound to 127.0.0.1:
+
+```powershell
+$image = "ghcr.io/data-privacy-stack/presidio-analyzer@sha256:036d2f9b3c274fb36497383acef8f2d5aea528a014801c2c3040fb067990c79c"
+$conf = "$env:TEMP\presidio-conf"; New-Item -ItemType Directory -Force $conf | Out-Null
+docker create --name presidio-copy $image
+docker cp presidio-copy:/app/presidio_analyzer/conf/default_recognizers.yaml "$conf\default_recognizers.yaml"
+docker rm presidio-copy
+npx tsx eval/presidio-config.ts "$conf\default_recognizers.yaml" "$conf\india.yaml"
+docker run -d --name presidio-default -p 127.0.0.1:5002:3000 $image
+docker run -d --name presidio-india -p 127.0.0.1:5003:3000 -v "${conf}:/conf:ro" -e RECOGNIZER_REGISTRY_CONF_FILE=/conf/india.yaml $image
+```
+
+`GET /recognizers?language=en` on each lists what it loaded: no `In…`
+recognizer on port 5002, all four on 5003. Then:
+
+```powershell
+npx tsx eval/presidio-run.ts --quick --names --ai4privacy "$data\english_pii_43k.jsonl"
+npx tsx eval/presidio-run.ts --names --ai4privacy "$data\english_pii_43k.jsonl" --image $image --out "$env:TEMP\presidio-result.json"
+```
+
+The first is the plumbing check: it checks the offsets on both
+containers, then scores 20 texts per dataset through every column, and
+prints no result. The second is the measured run, which is only made
+once ADR-062 is committed. Stop the containers afterwards with
+`docker rm -f presidio-default presidio-india`.
+
+### Mutations (`scripts/mutations/presidio.ts`, 19 of 19 caught)
+
+Each is a way the comparison could score one system wrongly without
+failing loudly. PR1, PR2 and AI4 get the offset conventions wrong: each
+shifts every span that comes after an emoji. PR7 scores a text never
+sent to Presidio as "nothing found". AI7 and AI8 break the ignored-span
+rule in each direction. CO1 to CO3 break the over-redaction count and the
+table's check that every system scored the same dataset. Every mutation
+failed between 1 and 4 of the 65 tests.
+
+**Gate, before the measured run:** typecheck and lint exit 0; the 65 new
+tests pass; coverage stays at 100% with the new modules in it; the
+plumbing check passed on 2026-12-19, with and without `--names`, after
+bug-log 87's fix.
+
+## The browser demo (2026-12-19, ADR-063)
+
+- `test/unit/demo/demo.test.ts` (9 tests), on 20 seeded example messages:
+  - every planted type is sent as a placeholder, with no long run of
+    digits left;
+  - echo and loose rewrites come back exactly as written;
+  - injection restores the value in the text and never inside either URL;
+  - streamed equals whole in every stub mode, and some chunk ends inside
+    a placeholder, which the restorer holds back;
+  - each run has its own mapping.
+
+  Generated values are compared as booleans, never printed (rule 4).
+
+- `test/integration/demo-build.test.ts` (7 tests) builds into a temporary
+  folder and checks:
+  - the four files and nothing else;
+  - no `node:`, `require(`, dynamic `import(` or `fetch(` in the bundle;
+  - the built bundle, imported and run, sends a message redacted and
+    gets it back whole;
+  - the page's Content-Security-Policy, and that its only script is its
+    own;
+  - the notices: the project's licence, the Razorpay notice, and both of
+    libphonenumber-js's licence files;
+  - `bundledPackages` on both path styles and on scoped packages.
+- `test/integration/playground.test.ts` still passes unchanged after the
+  stub moved to `scripts/playground/stub.ts` (re-exported from the
+  playground's server).
+
+To look at it locally: `npx tsx scripts/build-demo.ts`, then serve
+`dist/demo/` with any static file server (a page opened from disk cannot
+load ES modules). No mutation list, as for the playground: it is a tool,
+and the code it runs is the redaction and restoration code, which their
+own lists cover.
+
+**Gate (2026-12-19, everything above included):** typecheck, lint and
+format check exit 0; `npm test` 3,861 passed and 1 skipped of 3,862 in
+152 files; coverage 3,768 passed and 1 skipped in 134 files at 100%
+(5,303 statements, 2,753 branches, 1,412 functions, 4,443 lines); `npm
+run eval` OK; mutation lists `presidio.ts` 19/19, `readme-facts.ts`
+25/25 and `phase8-readme.ts` 14/14 after the README changes. With the
+Node in `.nvmrc` (22.23.3, called by path): `npm test`'s projects 3,862
+of 3,862 in 152 files. The pool was also started from the compiled
+gateway (`npm run build`, then `dist/`), on both Node versions: its
+answers equal `analyseMessage()` run inline. The image built from the
+Dockerfile passed all 40 of `scripts/docker-smoke.ts`'s checks, names
+off and on, so the pool's thread entry is in the image and serves
+requests.
