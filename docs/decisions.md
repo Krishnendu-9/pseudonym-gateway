@@ -185,10 +185,14 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-053](#adr-053) | Shutting down without cutting requests in flight                                                     | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-054](#adr-054) | Moving off Node 22 before its end of life                                                            | 2026-11-30 | proposed                                                              | —                                                                                                                                                                                                       |
 | [ADR-055](#adr-055) | The README keeps the overview; the measured results move to docs                                     | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
-| [ADR-056](#adr-056) | Measuring what the gateway itself costs a request                                                    | 2026-12-01 | proposed (plan; to be committed before the run)                       | in place 2026-12-18 (what the check runs already show)                                                                                                                                                  |
+| [ADR-056](#adr-056) | Measuring what the gateway itself costs a request                                                    | 2026-12-01 | proposed (plan; to be committed before the run)                       | in place 2026-12-18 (what the check runs already show); in place 2026-12-19 (which Node)                                                                                                                |
 | [ADR-057](#adr-057) | A per-type policy: redact, block or allow, and allowed values                                        | 2026-12-01 | accepted (the user's decision)                                        | amendment 2026-12-18 (a start-up warning for allowed values that never match)                                                                                                                           |
 | [ADR-058](#adr-058) | Opt-in metrics with counts and timings only                                                          | 2026-12-01 | accepted (the user's decision)                                        | amendment 2026-12-18 (how started streams end)                                                                                                                                                          |
 | [ADR-059](#adr-059) | A local playground against a stub provider                                                           | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-060](#adr-060) | Vitest 5.1.2, for two advisories in 5.0.2                                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-061](#adr-061) | Detection in a pool of worker threads, behind a bounded queue                                        | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-062](#adr-062) | Comparing detection with Microsoft Presidio, on three datasets                                       | 2026-12-19 | proposed (plan; to be committed before the run)                       | —                                                                                                                                                                                                       |
+| [ADR-063](#adr-063) | A static demo page that runs the real code in the browser                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 
 ¹ No status of its own. The preamble above says each entry records an
 accepted decision, and nothing in the entry says otherwise; where part of
@@ -16113,6 +16117,13 @@ repository>`, unchanged from the commit that holds this ADR. The real
   runs. Every figure published is the worst of the three, rounded up to
   the precision shown (ADR-049); the CPU, core count and Node version come
   from the output file. The stub keeps Node's default 5 s keep-alive.
+- **Which Node (added in place 2026-12-19, before the measured run).**
+  The plan did not say, and `npx tsx` takes whichever Node is first on
+  the path (26.13.0 on this machine). The runs use Node 22.23.3, called
+  by path with `--import tsx`: the version in `.nvmrc`, which the CI and
+  the Docker image run, while ADR-054 (moving to Node 26) is only
+  proposed. The commit the runs are made at is given with the results,
+  since the output file does not record it.
 - **Published:** a section in `docs/results.md` and one line in the
   README, dated, with the machine. The `--quick` numbers are never
   published.
@@ -16426,3 +16437,296 @@ in a minute, with no model and no key.
   is measured elsewhere (ADR-017, ADR-033).
 - It is a development tool: not in the Docker image, and not reachable
   from another machine.
+
+---
+
+<a id="adr-060"></a>
+
+## ADR-060: Vitest 5.1.2, for two advisories in 5.0.2 (2026-12-19; the user's decision)
+
+**Status.** Accepted. The user chose the recommended option of three.
+
+**Context.**
+
+- After Dependabot pull requests 6 to 9 were merged (2026-12-19), two
+  alerts remained, both in `@vitest/mocker`, which `vitest` 5.0.2
+  installs: GHSA-qxg6-89mg-rqv8 (code injection through unauthenticated
+  manual-mock registration) and GHSA-xp26-3454-mjgp (a Windows
+  backslash path that gets past that fix's redirect allowlist). Both
+  moderate, both fixed from 5.0.3. Test tooling only: nothing of Vitest
+  is in the Docker image, and ADR-050's audit gate fails on a dev
+  finding only if it is critical, so it stayed green.
+- Dependabot could not open a pull request for them: `vitest` and
+  `@vitest/coverage-v8` are pinned to an exact version (rule 13), and
+  the coverage plugin must be the same version as Vitest.
+
+**Options.**
+
+1. **5.1.2**, the newest release (rule 13: the newest compatible
+   version).
+2. **5.0.5**, the last patch of the 5.0 line: the smallest change.
+3. **Stay on 5.0.2** and dismiss the two alerts as dev-only.
+
+**Decision.** Option 1: `vitest` and `@vitest/coverage-v8` pinned to
+5.1.2. Checked before the user chose, in a copy of `9444f0e` with only
+the two versions changed: typecheck and lint 0 errors; with Node
+22.23.3, as the CI runs it, `--coverage --project main` 3,612 of 3,612
+tests in 127 files with coverage 100% (4,939 / 2,526 / 1,326 / 4,151),
+the timing project 92 of 92 in 17 files; `npm run eval` OK; `npm audit`
+0 vulnerabilities, dev included.
+
+**Consequences.**
+
+- The repository has no open audit finding, runtime or dev, for the
+  first time since ADR-050 (on the advisory data of 2026-12-19).
+- Vitest's default settings could move between minor versions. None of
+  the checks above changed; `testTimeout` and the worker counts are set
+  in `vitest.config.ts` and `package.json`, not left to defaults.
+  ADR-032's note that Vitest takes a project's own `maxWorkers` names
+  `resolveMaxWorkers` in 5.0.2; in 5.1.2 that function only turns a
+  percentage into a count, and the scheduler reads each test file's own
+  project's `maxWorkers` (`spec.project.config.maxWorkers`, read in the
+  installed source on 2026-12-19), so the behaviour ADR-032 relies on
+  holds.
+
+---
+
+<a id="adr-061"></a>
+
+## ADR-061: Detection in a pool of worker threads, behind a bounded queue (2026-12-19; the user's decision)
+
+**Status.** Accepted. The user chose the recommended option in both
+questions. Written before ADR-056's measured run, which still governs:
+the "before" runs are made at the commit that holds ADR-056, without this
+change. If its rule does not call for a pool, this change is not
+committed. The check runs say it will (ADR-056's note, bug-log 79).
+
+**Context.**
+
+- Redaction runs on the one JavaScript thread. Sixteen 240 KiB requests
+  held it for 5.5 to 6.6 s in every check run, `/health` included, and
+  9 of 20 of them failed (bug-log 79). Nothing limits how much work can
+  pile up.
+- Where the time goes, on the benchmark's 240 KiB text (a probe,
+  2026-12-19, three rounds, the i5-12450H; not a published figure):
+  `detect()` 350 to 510 ms, all of `redactMessage()` 470 to 600 ms,
+  `restore()` 12 to 15 ms. Detection is the cost; restoration is not.
+
+**Options.** Where the boundary goes: (A) the pure analysis of each text
+in workers, the mapping on the main thread; (B) all of `redactRequest()`
+in workers; (C) only `detect()` in workers, leaving value keys (about
+100 ms of the 240 KiB case) on the loop. Under overload: (1) a bounded
+queue and a 503; (2) an unbounded queue; (3) a bounded queue plus a cap
+on all requests in flight.
+
+**Decision: A and 1.**
+
+- `analyseMessage()` (`redact.ts`) is the pure part of redacting one
+  text: the typed placeholders (LITERAL), the loose variants whose index
+  is reserved, and the detections cut around literals, each with its
+  value key. `redactMessage()` is `analyseMessage()` and then applying
+  the result: one code path, inline or pooled.
+- Workers run `analyseMessage()` only. In: the texts, the name spans,
+  the allowed types. Out: spans, namespaces, keys and reserved indices.
+  The main thread keeps the mapping, the numbering, allowed values,
+  blocking and the `RedactedText` brand. It checks each answer against
+  its own text (spans in bounds, in order, not overlapping, known
+  namespaces) and refuses the request (500) if one does not fit.
+- `PSEUDONYM_DETECTION_WORKERS` (default: CPUs minus one, at least 1,
+  at most 4), `PSEUDONYM_DETECTION_MAX_QUEUE` (default 64),
+  `PSEUDONYM_DETECTION_TIMEOUT_MS` (default 30,000; waiting and working
+  together). Every request goes through the pool; there is no size below
+  which it runs inline.
+- Fail closed: a full queue, a deadline passed, a crashed worker, or no
+  worker left gives 503 `detection_unavailable` with `Retry-After: 2`,
+  and nothing is sent. A job still running at its deadline has its
+  worker terminated and replaced: detection is plain JavaScript, safe to
+  stop, unlike the name model (bug-log 68). A worker that fails to start
+  is not replaced; with none left, `/health` says unhealthy. The gateway
+  starts only once every worker has said it is ready.
+- `buildServer()` makes the pool when its config has `detection`;
+  `serverConfig(env)` always sets it, so `npm start`, the benchmark and
+  the playground use it. Tests that build a server without it run
+  detection inline, as before.
+- `pseudonym_redaction_duration_seconds` (ADR-058) now times the whole
+  redaction step, queue and worker included.
+
+**Consequences.**
+
+- Detection no longer holds the event loop. What stays on it: parsing
+  the body, copying texts to a worker, assigning placeholders,
+  restoring.
+- A request is not faster on its own. Requests run in parallel up to the
+  worker count; the total CPU is the same. Each worker loads the
+  detectors, which costs memory.
+- A new 503 under overload, where before every request waited however
+  long it took. The queue bounds the bodies held waiting (64 × 256 KiB of
+  text by default).
+- Also a stop for a pathological input: detection that runs past the
+  deadline is killed and refused instead of holding the gateway.
+- Bug 79 counts as fixed when ADR-056's "after" runs show no failed
+  request and an event-loop p99 of at most 100 ms at 240 KiB × 16. A
+  test guards that a burst of large requests does not stall the loop.
+
+---
+
+<a id="adr-062"></a>
+
+## ADR-062: Comparing detection with Microsoft Presidio, on three datasets (2026-12-19; plan)
+
+**Status.** Proposed: a measurement plan. The user chose this design
+(Presidio in Docker, three datasets, this project's own scorer). It is
+committed before the measured run (rule 6). Nothing is published until
+that run is made, and then everything below is published, whatever it
+shows.
+
+**Context.** Presidio is Microsoft's open-source PII detector: regular
+expressions with checksums and context words, plus a spaCy NER model for
+names and places. It is the obvious answer to "why build this?", and
+until now no page here mentioned it. A fair comparison has to face three
+biases at once. The generated set is written by the author of Pseudonym's
+detectors, so it favours Pseudonym. The held-out set was drafted with AI
+assistance in a separate session that did not write the detectors, then
+reviewed by the author, but it is still Indian-shaped. And Presidio's
+defaults are built for US and EU data. So a third dataset that neither
+side wrote is needed.
+
+**What is compared.** Detection only: which characters each system would
+replace. Not anonymization, restoration, speed or the gateway.
+
+- **Pseudonym:** `detect()` as the gateway runs it by default (names
+  off). With `--names`, also names on (the model of ADR-035), on the
+  generated and ai4privacy sets only. The held-out set is spent for names
+  (ADR-035), so it is never run with names on.
+- **Presidio:** the analyzer image
+  `ghcr.io/data-privacy-stack/presidio-analyzer:2.2.366` (released 27
+  October 2026), pinned by digest
+  `sha256:036d2f9b3c274fb36497383acef8f2d5aea528a014801c2c3040fb067990c79c`,
+  in two configurations: its default recognizer
+  registry; and the same registry with the four India recognizers
+  (Aadhaar, PAN, passport, voter ID) switched on. `eval/presidio-config.ts`
+  writes the second from the first, which is copied out of the same image,
+  changing four lines. Each answer is read at score ≥ 0 (everything the
+  analyzer returns, its default) and at score ≥ 0.5.
+- Presidio's offsets count code points and this project's count UTF-16
+  units. They are converted, and the run checks the conversion on the
+  running image before scoring.
+- **Checked before this plan was committed (2026-12-19), with no result
+  shown:** the default container lists 18 recognizers for English and no
+  India one; the India container lists all four. `--quick` scores 20
+  texts per dataset through every column and prints only that it ran.
+  The offset check passed on both containers. It found bug-log 87, a
+  fault in the script, not in either system.
+
+**Datasets.**
+
+1. **Generated** (the main cases of `npm run eval`, its seed): written
+   by Pseudonym's author. Read with that in mind.
+2. **Held-out:** counts per type only, as in `npm run eval`. Neither
+   system is changed because of it.
+3. **ai4privacy pii-masking-200k, English file**
+   (`english_pii_43k.jsonl`, 43,501 records, SHA-256
+   `1a7aac12051b87390a18fe8ece2010cfa8c1631e0b69c46e6ed5a995b374a7f8`,
+   checked by the run). A random sample of 2,000 records, seed
+   20_261_219. Its labels map to types here only where they mean the same
+   thing:
+   - FIRSTNAME, MIDDLENAME and LASTNAME map to PERSON;
+   - EMAIL to EMAIL, PHONENUMBER to PHONE, CREDITCARDNUMBER to CARD;
+   - IP, IPV4 and IPV6 to IP; DOB to DOB;
+   - ACCOUNTNUMBER, IBAN and SSN to NUMBER.
+
+   Every other label (street, URL, username, password and the rest) is
+   ignored. It is not scored, and a detection that touches only ignored
+   spans is dropped for both systems, so covering a street name is
+   neither credit nor an over-redaction. A record is left out if a span
+   does not hold its value or two spans overlap, and the run prints how
+   many. The file is synthetic but holds card and account numbers. It is
+   downloaded by whoever runs the comparison, kept outside the
+   repository, never committed, and nothing from it is printed (rule 4).
+   Its licence allows individual use. Only aggregate counts are
+   published, never its records.
+
+**Measures, for each type and system.**
+
+- **Redacted:** a value counts if every letter and digit of it is inside
+  some detection of any type. This is the scorer's own count and the
+  project's promise.
+- **Over-redactions:** detections of any type that touch no labelled
+  value. Counted again here, because the scorer counts only this
+  project's types, and most of Presidio's entities have no counterpart.
+- **Not compared:** whether a value was recognised as its own type. The
+  two systems' type lists differ, so that would measure the mapping, not
+  the detectors.
+
+**Published.** All three tables, every column, in a section of
+`docs/results.md`, with the date, the image digest, the dataset hash and
+the machine, and one line in the README that names the dataset each
+claim comes from. The expected shape, written down before the run: on the
+generated and held-out sets Pseudonym redacts more of the India-specific
+types, since Presidio's default has no recognizer for them. On ai4privacy,
+Presidio is expected to redact more person names, since Pseudonym's are
+off by default, and dates, since Presidio tags every date. Whatever the
+real numbers are, they are published as measured.
+
+**Fixed until the run.** Neither system changes between this plan's
+commit and the run. A change to either afterwards needs a new run and a
+new entry, and the old tables stay.
+
+**Consequences.** `eval/presidio/` (tested: offsets, the answer check,
+the label mapping, sampling, the ignored spans, the table),
+`eval/presidio-run.ts` and `eval/presidio-config.ts` (wiring, outside the
+coverage gate). Docker and the dataset are needed only to run it. No
+Python and no new dependency in the repository.
+
+---
+
+<a id="adr-063"></a>
+
+## ADR-063: A static demo page that runs the real code in the browser (2026-12-19; the user's decision)
+
+**Status.** Accepted. The user chose the recommended option: a static
+page built with esbuild, published by a GitHub Pages workflow. The user
+pushes it and switches Pages on.
+
+**Context.** A reviewer who will not clone the repository has had
+nothing to try. The playground (ADR-059) needs `npm install`. Hosting
+the gateway itself would need a server, a provider key and someone
+paying for both, and it would invite people to send real data to a
+stranger's endpoint.
+
+**Options.** (A) A static page that bundles the real detection,
+redaction and restoration code, with the playground's stub in place of a
+model, so nothing leaves the browser. (B) A hosted gateway with a stub
+provider (a server to run and secure). (C) A recorded video or GIF
+(nothing to try).
+
+**Decision: A.**
+
+- `scripts/demo/demo.ts` runs one message through `redactMessage()` and
+  `restore()`, or the `StreamRestorer` in 3-character chunks, with the
+  stub from `scripts/playground/stub.ts`. That stub was moved out of the
+  playground's server unchanged, so both use the same one. Names are
+  off, as by default. The gateway's HTTP layer is not in the page.
+- `scripts/demo/build.ts` bundles it with esbuild for `platform:
+'browser'`, which fails the build if anything needs a Node module. The
+  output is a page, its wiring, the bundle (255 KiB, 2026-12-19, built on
+  Windows) and `NOTICES.txt`: this project's licence and third-party
+  notices, plus the licence files of every bundled package
+  (libphonenumber-js's MIT and Apache-2.0).
+- The page has a Content-Security-Policy of `default-src 'none'` with
+  `script-src 'self'`, so it can make no network request. It writes text
+  with `textContent` only, so an answer never becomes markup.
+- **esbuild 0.28.2** becomes a direct dev dependency, pinned exactly
+  (rule 13). It was already installed at that version, through tsx, so no
+  new code is downloaded. Building runs `npx tsx scripts/build-demo.ts`.
+- `.github/workflows/pages.yml` builds from `main` and deploys with
+  GitHub's Pages actions, pinned by commit like the other workflows. Only
+  the deploy job can write to Pages.
+
+**Consequences.** Two tests: the demo's logic (every planted type sent
+as a placeholder, round trips in every stub mode, streamed equal to
+whole), and the build (the files, no Node module or network call in the
+bundle, the built bundle imported and run, the page's CSP, the
+notices). The page says what it is, a stub and not a model, and that
+nothing leaves it. It is a demo of the redaction code, not of the
+gateway: the README says which is which.

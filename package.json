@@ -38,7 +38,8 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.3",
-    "@vitest/coverage-v8": "5.0.2",
+    "@vitest/coverage-v8": "5.1.2",
+    "esbuild": "0.28.2",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.8",
     "fast-check": "4.10.2",
@@ -46,7 +47,7 @@
     "tsx": "4.23.15",
     "typescript": "~6.0.3",
     "typescript-eslint": "8.75.0",
-    "vitest": "5.0.2"
+    "vitest": "5.1.2"
   },
   "optionalDependencies": {
     "@huggingface/tokenizers": "0.2.0",
