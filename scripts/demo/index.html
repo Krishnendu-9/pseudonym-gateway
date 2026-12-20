@@ -133,6 +133,9 @@
         z-index: 10;
       }
       .bar .wrap {
+        max-width: none;
+        padding-left: clamp(1rem, 2vw, 1.75rem);
+        padding-right: clamp(1rem, 2vw, 1.75rem);
         align-items: center;
         display: flex;
         flex-wrap: wrap;
@@ -150,9 +153,9 @@
         align-items: center;
         color: var(--primary);
         display: flex;
-        height: 2.75rem;
+        height: 3.5rem;
         justify-content: center;
-        width: 2.75rem;
+        width: 3.5rem;
       }
       .brand b {
         font-size: 1.5rem;
@@ -161,18 +164,6 @@
       .logo svg {
         height: 100%;
         width: 100%;
-      }
-      .status {
-        align-items: center;
-        background: var(--chip-bg);
-        border: 1px solid var(--outline);
-        border-radius: 999px;
-        color: var(--chip-text);
-        display: inline-flex;
-        font-size: 0.72rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        padding: 0.15rem 0.7rem;
       }
       .nav {
         align-items: center;
@@ -189,6 +180,23 @@
           Consolas,
           monospace;
         gap: 0.4rem;
+      }
+      .live b {
+        color: var(--primary);
+        letter-spacing: 0.08em;
+      }
+      .live .dot {
+        animation: blink 1.8s ease-in-out infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .live .dot {
+          animation: none;
+        }
       }
       .dot {
         background: var(--ok);
@@ -583,10 +591,9 @@
               <path stroke-width="1.9" d="M13.5 14H18.5L17 12.5M18.5 18H13.5L15 19.5" /></svg
           ></span>
           <b>Pseudonym</b>
-          <span class="status">LIVE DEMO</span>
         </div>
         <nav class="nav" aria-label="Links">
-          <span class="live"><i class="dot"></i>Runs in your browser</span>
+          <span class="live"><i class="dot"></i><b>DEMO</b> Runs in your browser</span>
           <button
             id="theme"
             type="button"
