@@ -47,6 +47,9 @@ $('send').addEventListener('click', () => {
   show($('saw'), out.providerSaw, true);
   show($('answered'), out.providerAnswered, true);
   show($('got'), out.got, true);
+  // How many different values were replaced, counted from the placeholders.
+  const replaced = new Set(out.providerSaw.match(/\[[A-Z]+_[0-9]{1,4}\]/g) ?? []).size;
+  $('entityCount').textContent = `${replaced} ${replaced === 1 ? 'value' : 'values'} replaced`;
   listChunks($('providerChunks'), out.providerChunks);
   listChunks($('clientChunks'), out.clientChunks);
 });

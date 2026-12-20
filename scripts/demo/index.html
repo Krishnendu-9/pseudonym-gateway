@@ -13,289 +13,415 @@
     <style>
       :root {
         color-scheme: dark;
-        --bg: #0b0d14;
-        --bg-glow-1: #5b3df544;
-        --bg-glow-2: #00c2ff22;
-        --card: #131726;
-        --card-border: #262c45;
-        --text: #e8eaf6;
-        --muted: #9aa3c7;
-        --accent: #7c5cff;
-        --accent-2: #00c2ff;
-        --chip-bg: #7c5cff2e;
-        --chip-border: #7c5cff88;
-        --chip-text: #cfc4ff;
-        --ok: #3ddc97;
+        --bg: #0a0f0e;
+        --lowest: #000000;
+        --low: #0e1514;
+        --container: #131b1a;
+        --high: #192120;
+        --highest: #1d2826;
+        --outline: #3f4a48;
+        --text: #dce8e5;
+        --muted: #a2adab;
+        --primary: #9cd1c9;
+        --on-primary: #0f4843;
+        --chip-bg: #27403d;
+        --chip-text: #a9c5c0;
+        --chip-border: #9cd1c94d;
+        --ok: #059669;
+        --dot: #9cd1c924;
       }
       @media (prefers-color-scheme: light) {
         :root {
           color-scheme: light;
-          --bg: #f6f7fd;
-          --bg-glow-1: #7c5cff22;
-          --bg-glow-2: #00c2ff1a;
-          --card: #ffffff;
-          --card-border: #dfe2f3;
-          --text: #181a2b;
-          --muted: #5b6285;
-          --chip-bg: #7c5cff1a;
-          --chip-border: #7c5cff77;
-          --chip-text: #4a2fd1;
-          --ok: #0a9b63;
+          --bg: #f6faf8;
+          --lowest: #ffffff;
+          --low: #eef5f3;
+          --container: #e7f0ed;
+          --high: #e1eae8;
+          --highest: #d9e5e2;
+          --outline: #a9b4b2;
+          --text: #2a3433;
+          --muted: #56615f;
+          --primary: #1d6a63;
+          --on-primary: #e2fffa;
+          --chip-bg: #cce8e4;
+          --chip-text: #3d5653;
+          --chip-border: #1d6a634d;
+          --dot: #1d6a6322;
         }
       }
       * {
         box-sizing: border-box;
       }
       body {
-        background:
-          radial-gradient(900px 400px at 10% -10%, var(--bg-glow-1), transparent 60%),
-          radial-gradient(800px 380px at 95% 0%, var(--bg-glow-2), transparent 60%), var(--bg);
+        background: var(--bg);
         color: var(--text);
         font:
-          16px/1.55 system-ui,
+          16px/1.6 system-ui,
           -apple-system,
           'Segoe UI',
           sans-serif;
         margin: 0;
         min-height: 100vh;
       }
-      main {
-        margin: 0 auto;
-        max-width: 1200px;
-        padding: 2.5rem 1.5rem 3rem;
+      svg {
+        fill: none;
+        flex: none;
+        stroke: currentColor;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2;
       }
-      .badge {
+      .wrap {
+        margin: 0 auto;
+        max-width: 1280px;
+        padding: 0 1.5rem;
+      }
+      .bar {
+        background: var(--lowest);
+        border-bottom: 1px solid var(--outline);
+      }
+      .bar .wrap {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        justify-content: space-between;
+        padding-bottom: 0.9rem;
+        padding-top: 0.9rem;
+      }
+      .brand {
+        align-items: center;
+        display: flex;
+        gap: 0.6rem;
+      }
+      .logo {
+        align-items: center;
+        background: var(--primary);
+        border-radius: 6px;
+        color: var(--on-primary);
+        display: flex;
+        height: 2rem;
+        justify-content: center;
+        width: 2rem;
+      }
+      .brand b {
+        font-size: 1rem;
+        letter-spacing: 0.01em;
+      }
+      .status {
+        align-items: center;
         background: var(--chip-bg);
-        border: 1px solid var(--chip-border);
+        border: 1px solid var(--outline);
         border-radius: 999px;
         color: var(--chip-text);
+        display: inline-flex;
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        padding: 0.15rem 0.7rem;
+      }
+      .nav {
+        align-items: center;
+        display: flex;
+        gap: 1.5rem;
+      }
+      .live {
+        align-items: center;
+        color: var(--muted);
+        display: flex;
+        font:
+          12px ui-monospace,
+          'Cascadia Code',
+          Consolas,
+          monospace;
+        gap: 0.4rem;
+      }
+      .dot {
+        background: var(--ok);
+        border-radius: 50%;
+        box-shadow: 0 0 8px var(--ok);
         display: inline-block;
-        font-size: 0.8rem;
-        letter-spacing: 0.04em;
-        padding: 0.2rem 0.75rem;
-        text-transform: uppercase;
+        flex: none;
+        height: 0.65rem;
+        width: 0.65rem;
+      }
+      a {
+        color: var(--primary);
+      }
+      .nav a {
+        align-items: center;
+        display: inline-flex;
+        font-size: 0.9rem;
+        font-weight: 600;
+        gap: 0.35rem;
+        text-decoration: none;
+      }
+      .nav a:hover,
+      .note a:hover {
+        text-decoration: underline;
+      }
+      .hero {
+        background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+        background-size: 24px 24px;
+        border-bottom: 1px solid var(--outline);
+      }
+      .hero .wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        padding-bottom: 2.25rem;
+        padding-top: 2.25rem;
       }
       h1 {
-        background: linear-gradient(90deg, var(--accent), var(--accent-2));
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
-        font-size: clamp(2rem, 5vw, 3.25rem);
+        font-size: clamp(1.9rem, 5vw, 2.75rem);
         letter-spacing: -0.02em;
-        line-height: 1.1;
-        margin: 0.75rem 0 0.75rem;
+        line-height: 1.12;
+        margin: 0 0 0.9rem;
       }
       .lead {
         color: var(--muted);
-        font-size: 1.1rem;
-        margin: 0 0 0.75rem;
-        max-width: 62rem;
+        font-size: 1.05rem;
+        margin: 0;
+        max-width: 60rem;
       }
-      .privacy {
+      .strip {
         align-items: center;
-        color: var(--ok);
+        background: var(--low);
+        border: 1px solid var(--outline);
+        border-radius: 12px;
         display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        padding: 0.9rem 1rem;
+      }
+      .strip strong {
+        align-items: center;
+        color: var(--primary);
+        display: inline-flex;
         font-size: 0.95rem;
         gap: 0.5rem;
-        margin: 0 0 1.75rem;
       }
-      .privacy::before {
-        background: var(--ok);
-        border-radius: 50%;
-        box-shadow: 0 0 10px var(--ok);
-        content: '';
-        flex: none;
-        height: 0.6rem;
-        width: 0.6rem;
-      }
-      .privacy strong {
-        flex: none;
-      }
-      .privacy span {
+      .strip span {
         color: var(--muted);
-      }
-      @media (max-width: 900px) {
-        .privacy {
-          align-items: flex-start;
-          flex-wrap: wrap;
-        }
+        font-size: 0.88rem;
       }
       .steps {
         display: grid;
         gap: 1rem;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        list-style: none;
-        margin: 0 0 2rem;
-        padding: 0;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       }
-      .steps li {
-        background: var(--card);
-        border: 1px solid var(--card-border);
-        border-radius: 14px;
-        padding: 1rem 1rem 1rem 3.4rem;
-        position: relative;
+      .card {
+        background: var(--low);
+        border: 1px solid var(--outline);
+        border-radius: 16px;
+        min-width: 0;
+        padding: 1.4rem;
       }
-      .steps li::before {
+      .card header {
         align-items: center;
-        background: linear-gradient(135deg, var(--accent), var(--accent-2));
-        border-radius: 50%;
-        color: #fff;
-        content: counter(step);
-        counter-increment: step;
         display: flex;
+        gap: 0.6rem;
+        justify-content: space-between;
+        margin-bottom: 0.6rem;
+      }
+      .card header div {
+        align-items: center;
+        display: flex;
+        gap: 0.6rem;
+      }
+      h2,
+      h3 {
+        font-size: 1rem;
+        line-height: 1.3;
+        margin: 0;
+      }
+      .num {
+        align-items: center;
+        background: var(--primary);
+        border-radius: 50%;
+        color: var(--on-primary);
+        display: inline-flex;
+        flex: none;
+        font-size: 0.75rem;
         font-weight: 700;
-        height: 1.9rem;
+        height: 1.5rem;
         justify-content: center;
-        left: 1rem;
-        position: absolute;
-        top: 1rem;
-        width: 1.9rem;
+        width: 1.5rem;
       }
-      .steps {
-        counter-reset: step;
+      .num.quiet {
+        background: var(--high);
+        color: var(--muted);
       }
-      .steps strong {
-        display: block;
-      }
-      .steps span {
+      .card p {
         color: var(--muted);
         font-size: 0.92rem;
+        margin: 0;
       }
-      .controls {
-        background: var(--card);
-        border: 1px solid var(--card-border);
-        border-radius: 16px;
-        margin-bottom: 1.5rem;
-        padding: 1.25rem;
+      .card header > svg {
+        color: var(--primary);
       }
-      label {
-        color: var(--muted);
-        font-size: 0.9rem;
-      }
-      .controls > label {
-        color: var(--text);
-        display: block;
-        font-size: 1rem;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-      }
-      textarea {
-        background: color-mix(in srgb, var(--bg) 70%, var(--card));
-        border: 1px solid var(--card-border);
-        border-radius: 12px;
-        color: var(--text);
+      code {
+        color: var(--primary);
         font:
-          14px/1.6 ui-monospace,
+          12px ui-monospace,
           'Cascadia Code',
           Consolas,
           monospace;
-        padding: 0.9rem 1rem;
+      }
+      main .wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+        padding-bottom: 2.5rem;
+        padding-top: 2.25rem;
+      }
+      .work {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      .work header {
+        flex-wrap: wrap;
+      }
+      .work header > div {
+        flex-wrap: wrap;
+      }
+      .work header svg {
+        color: var(--primary);
+      }
+      #entityCount {
+        background: var(--chip-bg);
+        border-radius: 999px;
+        color: var(--chip-text);
+        font:
+          12px ui-monospace,
+          'Cascadia Code',
+          Consolas,
+          monospace;
+        padding: 0.15rem 0.7rem;
+      }
+      textarea {
+        background: var(--lowest);
+        border: 1px solid var(--outline);
+        border-radius: 12px;
+        color: var(--text);
+        font:
+          13px/1.7 ui-monospace,
+          'Cascadia Code',
+          Consolas,
+          monospace;
+        padding: 1rem;
         resize: vertical;
         width: 100%;
+      }
+      label {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .sr {
+        height: 1px;
+        overflow: hidden;
+        position: absolute;
+        width: 1px;
       }
       textarea:focus,
       select:focus,
       button:focus-visible {
-        border-color: var(--accent);
-        box-shadow: 0 0 0 3px var(--chip-bg);
+        border-color: var(--primary);
+        box-shadow: 0 0 0 1px var(--primary);
         outline: none;
       }
-      .actions {
+      .foot {
+        align-items: center;
+        border-top: 1px solid var(--outline);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem 1.5rem;
+        justify-content: space-between;
+        padding-top: 1rem;
+      }
+      .opts {
         align-items: center;
         display: flex;
         flex-wrap: wrap;
-        gap: 0.9rem 1.25rem;
-        margin-top: 1rem;
+        gap: 0.9rem 1.5rem;
       }
-      .actions label {
+      .opts label {
         align-items: center;
         display: inline-flex;
         gap: 0.5rem;
       }
       select {
-        background: var(--bg);
-        border: 1px solid var(--card-border);
+        background: var(--lowest);
+        border: 1px solid var(--outline);
         border-radius: 8px;
         color: var(--text);
         font: inherit;
-        padding: 0.35rem 0.5rem;
+        font-size: 0.92rem;
+        padding: 0.3rem 0.6rem;
       }
       input[type='checkbox'] {
-        accent-color: var(--accent);
+        accent-color: var(--primary);
         height: 1rem;
         width: 1rem;
       }
       button {
-        border: 1px solid var(--card-border);
+        align-items: center;
         border-radius: 10px;
         cursor: pointer;
+        display: inline-flex;
         font: inherit;
+        font-size: 0.9rem;
         font-weight: 600;
-        padding: 0.55rem 1.1rem;
+        gap: 0.45rem;
+        justify-content: center;
         transition:
-          transform 0.12s ease,
-          box-shadow 0.12s ease,
-          border-color 0.12s ease;
-      }
-      button:hover {
-        transform: translateY(-1px);
+          background-color 0.12s ease-out,
+          opacity 0.12s ease-out;
       }
       #example {
-        background: transparent;
+        background: var(--high);
+        border: 1px solid var(--outline);
         color: var(--text);
+        padding: 0.35rem 0.9rem;
       }
       #example:hover {
-        border-color: var(--accent);
+        background: var(--highest);
       }
       #send {
-        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        background: var(--primary);
         border: none;
-        box-shadow: 0 6px 20px #7c5cff55;
-        color: #fff;
-        margin-left: auto;
-        padding: 0.7rem 1.5rem;
+        color: var(--on-primary);
+        padding: 0.65rem 1.4rem;
       }
       #send:hover {
-        box-shadow: 0 8px 26px #7c5cff88;
+        opacity: 0.9;
+      }
+      #send:active {
+        transform: scale(0.99);
       }
       .grid {
         display: grid;
         gap: 1rem;
-        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
       }
-      article {
-        background: var(--card);
-        border: 1px solid var(--card-border);
-        border-radius: 16px;
-        min-width: 0;
-        padding: 1rem 1.1rem;
-      }
-      article:nth-child(2) {
-        border-color: var(--chip-border);
-        box-shadow: 0 0 28px var(--chip-bg);
-      }
-      h2 {
-        align-items: center;
+      .grid .card {
         display: flex;
-        font-size: 0.95rem;
-        gap: 0.5rem;
-        margin: 0 0 0.75rem;
+        flex-direction: column;
+        gap: 0.9rem;
       }
-      h2 b {
-        background: var(--chip-bg);
-        border: 1px solid var(--chip-border);
-        border-radius: 50%;
-        color: var(--chip-text);
-        display: inline-flex;
-        font-size: 0.8rem;
-        height: 1.5rem;
-        justify-content: center;
-        align-items: center;
-        width: 1.5rem;
+      .grid .card header {
+        margin: 0;
+      }
+      .grid .boundary {
+        background: var(--container);
+        border: 2px solid var(--primary);
       }
       pre {
+        color: var(--muted);
         font:
-          13px/1.65 ui-monospace,
+          13px/1.7 ui-monospace,
           'Cascadia Code',
           Consolas,
           monospace;
@@ -303,135 +429,251 @@
         white-space: pre-wrap;
         word-break: break-word;
       }
+      .boundary pre,
+      article:last-child pre {
+        color: var(--text);
+      }
       mark {
         background: var(--chip-bg);
         border: 1px solid var(--chip-border);
-        border-radius: 6px;
+        border-radius: 5px;
         color: var(--chip-text);
+        font-size: 12px;
         font-weight: 600;
-        padding: 0 0.3em;
+        padding: 0 0.35em;
       }
       .empty {
         font-style: italic;
         opacity: 0.6;
       }
-      ol.chunks {
+      ol {
         color: var(--muted);
         font:
           12px/1.4 ui-monospace,
           monospace;
-        margin: 0.75rem 0 0;
+        margin: 0;
         max-height: 12rem;
         overflow: auto;
         padding-left: 2rem;
       }
-      ol.chunks:empty {
+      ol:empty {
         display: none;
+      }
+      footer {
+        background: var(--lowest);
+        border-top: 1px solid var(--outline);
+      }
+      footer .wrap {
+        padding-bottom: 1.5rem;
+        padding-top: 1.5rem;
       }
       .note {
         color: var(--muted);
-        font-size: 0.92rem;
-        margin: 1.75rem 0 0;
-        max-width: 62rem;
-      }
-      a {
-        color: var(--accent-2);
+        font-size: 0.85rem;
+        margin: 0;
+        max-width: 56rem;
       }
       @media (max-width: 640px) {
         #send {
-          margin-left: 0;
           width: 100%;
+        }
+        .nav {
+          gap: 1rem;
         }
       }
     </style>
   </head>
   <body>
-    <main>
-      <header>
-        <span class="badge">Live demo</span>
-        <h1>Pseudonym, in your browser</h1>
-        <p class="lead">
-          Pseudonym is a privacy gateway: it replaces personal data with placeholders before a
-          request reaches an AI model, and puts the values back in the answer. This page runs its
-          real detection, redaction and restoration code, compiled for the browser, with a stub in
-          place of the model.
-        </p>
-        <p class="privacy">
-          <strong>Nothing you type leaves this page.</strong>
+    <div class="bar">
+      <div class="wrap">
+        <div class="brand">
+          <span class="logo">
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z" />
+              <path d="M9 12l2 2 4-4" />
+            </svg>
+          </span>
+          <b>Pseudonym</b>
+          <span class="status">LIVE DEMO</span>
+        </div>
+        <nav class="nav" aria-label="Links">
+          <span class="live"><i class="dot"></i>Runs in your browser</span>
+          <a href="https://github.com/Krishnendu-9/pseudonym-gateway">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 17l-5-5 5-5M16 7l5 5-5 5" />
+            </svg>
+            GitHub
+          </a>
+        </nav>
+      </div>
+    </div>
+
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <h1>Pseudonym, in your browser</h1>
+          <p class="lead">
+            Pseudonym is a privacy gateway: it replaces personal data with placeholders before a
+            request reaches an AI model, and puts the values back in the answer. This page runs its
+            real detection, redaction and restoration code, compiled for the browser, with a stub in
+            place of the model.
+          </p>
+        </div>
+
+        <div class="strip">
+          <strong><i class="dot"></i>Nothing you type leaves this page.</strong>
           <span>
             Use made-up data anyway. Person names are off here, as they are by default, so they pass
             through as written. Placeholders are highlighted.
           </span>
-        </p>
-      </header>
-
-      <ol class="steps">
-        <li>
-          <strong>Detect</strong>
-          <span>Cards, Aadhaar, PAN, phones, emails, UPI IDs, IPs and keys are found.</span>
-        </li>
-        <li>
-          <strong>Replace</strong>
-          <span>Each value becomes a placeholder like [CARD_1]. The model only sees those.</span>
-        </li>
-        <li>
-          <strong>Restore</strong>
-          <span>The answer comes back and the real values are put in, even when split.</span>
-        </li>
-      </ol>
-
-      <section class="controls">
-        <label for="text">Message</label>
-        <textarea id="text" rows="5"></textarea>
-        <div class="actions">
-          <button id="example" type="button">New example</button>
-          <label>
-            The stub answers with
-            <select id="mode">
-              <option value="echo">an echo</option>
-              <option value="loose">loose rewrites ([aadhaar_1], Pan_1, …)</option>
-              <option value="injection">an injection attempt (image URL)</option>
-            </select>
-          </label>
-          <label><input id="stream" type="checkbox" /> stream (3-character chunks)</label>
-          <button id="send" type="button">Redact, answer, restore</button>
         </div>
-      </section>
 
-      <section class="grid">
-        <article>
-          <h2><b>1</b> You wrote</h2>
-          <pre id="sent" class="empty">Nothing yet.</pre>
-        </article>
-        <article>
-          <h2><b>2</b> A provider would see</h2>
-          <pre id="saw" class="empty">Nothing yet.</pre>
-        </article>
-        <article>
-          <h2><b>3</b> The stub answered</h2>
-          <pre id="answered" class="empty">Nothing yet.</pre>
-          <ol id="providerChunks" class="chunks" title="Chunks the stub sent"></ol>
-        </article>
-        <article>
-          <h2><b>4</b> You get back</h2>
-          <pre id="got" class="empty">Nothing yet.</pre>
-          <ol
-            id="clientChunks"
-            class="chunks"
-            title="What the restorer gave back for each chunk"
-          ></ol>
-        </article>
-      </section>
+        <div class="steps">
+          <article class="card">
+            <header>
+              <div>
+                <span class="num">1</span>
+                <h2>Detect</h2>
+              </div>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M21 21l-4.3-4.3" />
+              </svg>
+            </header>
+            <p>Cards, Aadhaar, PAN, phones, emails, UPI IDs, IPs and keys are found.</p>
+          </article>
+          <article class="card">
+            <header>
+              <div>
+                <span class="num">2</span>
+                <h2>Replace</h2>
+              </div>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 8h15m-4-4l4 4-4 4M20 16H5m4-4l-4 4 4 4" />
+              </svg>
+            </header>
+            <p>
+              Each value becomes a placeholder like <code>[CARD_1]</code>. The model only sees
+              those.
+            </p>
+          </article>
+          <article class="card">
+            <header>
+              <div>
+                <span class="num">3</span>
+                <h2>Restore</h2>
+              </div>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />
+              </svg>
+            </header>
+            <p>The answer comes back and the real values are put in, even when split.</p>
+          </article>
+        </div>
+      </div>
+    </section>
 
-      <p class="note">
-        In the injection answer, the placeholder inside each URL is left as it is: restoring it
-        there would let a client send the value to the attacker when it loads the image. Source and
-        documentation:
-        <a href="https://github.com/Krishnendu-9/pseudonym-gateway"
-          >github.com/Krishnendu-9/pseudonym-gateway</a
-        >.
-      </p>
+    <main>
+      <div class="wrap">
+        <section class="card work">
+          <header>
+            <div>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 17l6-5-6-5M12 19h8" />
+              </svg>
+              <h2>Message</h2>
+              <span id="entityCount">0 values replaced</span>
+            </div>
+            <button id="example" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" />
+              </svg>
+              New example
+            </button>
+          </header>
+          <label class="sr" for="text">Message</label>
+          <textarea id="text" rows="5"></textarea>
+          <div class="foot">
+            <div class="opts">
+              <label>
+                The stub answers with
+                <select id="mode">
+                  <option value="echo">an echo</option>
+                  <option value="loose">loose rewrites ([aadhaar_1], Pan_1, …)</option>
+                  <option value="injection">an injection attempt (image URL)</option>
+                </select>
+              </label>
+              <label><input id="stream" type="checkbox" /> stream (3-character chunks)</label>
+            </div>
+            <button id="send" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5v14l11-7z" style="fill: currentColor" />
+              </svg>
+              Redact, answer, restore
+            </button>
+          </div>
+        </section>
+
+        <section class="grid">
+          <article class="card">
+            <header>
+              <div>
+                <span class="num quiet">1</span>
+                <h3>You wrote</h3>
+              </div>
+            </header>
+            <pre id="sent" class="empty">Nothing yet.</pre>
+          </article>
+          <article class="card boundary">
+            <header>
+              <div>
+                <span class="num">2</span>
+                <h3>A provider would see</h3>
+              </div>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.1A10 10 0 0 1 12 5c5 0 9 4 10 7a11 11 0 0 1-3 4M6.6 6.6A11 11 0 0 0 2 12c1 3 5 7 10 7a9.7 9.7 0 0 0 4-.9"
+                />
+              </svg>
+            </header>
+            <pre id="saw" class="empty">Nothing yet.</pre>
+          </article>
+          <article class="card">
+            <header>
+              <div>
+                <span class="num quiet">3</span>
+                <h3>The stub answered</h3>
+              </div>
+            </header>
+            <pre id="answered" class="empty">Nothing yet.</pre>
+            <ol id="providerChunks" title="Chunks the stub sent"></ol>
+          </article>
+          <article class="card">
+            <header>
+              <div>
+                <span class="num quiet">4</span>
+                <h3>You get back</h3>
+              </div>
+            </header>
+            <pre id="got" class="empty">Nothing yet.</pre>
+            <ol id="clientChunks" title="What the restorer gave back for each chunk"></ol>
+          </article>
+        </section>
+      </div>
     </main>
+
+    <footer>
+      <div class="wrap">
+        <p class="note">
+          In the injection answer, the placeholder inside each URL is left as it is: restoring it
+          there would let a client send the value to the attacker when it loads the image. Source
+          and documentation:
+          <a href="https://github.com/Krishnendu-9/pseudonym-gateway"
+            >github.com/Krishnendu-9/pseudonym-gateway</a
+          >.
+        </p>
+      </div>
+    </footer>
 
     <script type="module" src="./page.js"></script>
   </body>
