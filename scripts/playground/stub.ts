@@ -2,9 +2,9 @@
 // share: what it answers, and the example messages. No Node module here,
 // so the demo can bundle it for a browser.
 
-import { ipAddress, personName, upiId } from '../../src/synthetic/identifiers.js';
+import { ipAddress, UPI_HANDLES } from '../../src/synthetic/identifiers.js';
 import { createRng } from '../../src/synthetic/rng.js';
-import { aadhaar, email, indianMobile, pan } from '../../src/synthetic/values.js';
+import { aadhaar, indianMobile, pan } from '../../src/synthetic/values.js';
 
 export const MODES = ['echo', 'loose', 'injection'] as const;
 export type Mode = (typeof MODES)[number];
@@ -43,14 +43,23 @@ export function stubReply(mode: Mode, text: string): string {
   }
 }
 
+// The author's name, and an address on a reserved domain, so the example
+// reads as a person without holding a real address (rule 4). Names are off
+// by default, so the name is sent as written; the page says so.
+const EXAMPLE_NAME = 'Krishnendu Ghosh';
+const EXAMPLE_EMAIL = 'krishnendu@example.com';
+// The UPI ID's name; its handle is picked at run time, since a whole ID at a
+// known handle may not be typed into a file (repo-hygiene, bug-log 81).
+const EXAMPLE_UPI_NAME = 'krishnendu';
+
 /** A message for the "example" button, from the seeded generators (ADR-059). */
 export function exampleMessage(seed: number): string {
   const rng = createRng(seed);
   return [
-    `Hi, this is ${personName(rng)}. My Aadhaar is ${aadhaar(rng)} and my PAN is ${pan(rng)}.`,
-    `Call me on ${indianMobile(rng)} or mail ${email(rng)}.`,
+    `Hi, this is ${EXAMPLE_NAME}. My Aadhaar is ${aadhaar(rng)} and my PAN is ${pan(rng)}.`,
+    `Call me on ${indianMobile(rng)} or mail ${EXAMPLE_EMAIL}.`,
     // The published test card: a generated Luhn-valid number stays out of files (rule 4).
-    `Refund card 4111 1111 1111 1111, or pay ${upiId(rng)}.`,
+    `Refund card 4111 1111 1111 1111, or pay ${EXAMPLE_UPI_NAME}@${rng.pick(UPI_HANDLES)}.`,
     `I logged in from ${ipAddress(rng)} last night.`,
   ].join(' ');
 }
