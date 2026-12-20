@@ -48,7 +48,7 @@ describe('buildDemo', () => {
   it('the page allows no network access and loads only its own script', () => {
     const page = readFileSync(join(out, 'index.html'), 'utf8');
     expect(page).toContain(
-      "content=\"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"",
+      "content=\"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; img-src data:\"",
     );
     expect([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0])).toEqual([
       '<script type="module" src="./page.js">',
