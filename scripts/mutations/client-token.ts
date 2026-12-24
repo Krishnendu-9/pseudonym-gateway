@@ -117,4 +117,39 @@ export const MUTATIONS: readonly Mutation[] = [
     find: "'www-authenticate': 'Bearer',",
     replace: '',
   },
+  // Added 2026-12-24 with the ADR-052 amendment: no token off loopback
+  // refuses to start unless PSEUDONYM_ALLOW_NO_TOKEN=true.
+  {
+    id: 'CT13',
+    what: 'the refusal never fires: an open gateway starts, as before the amendment',
+    file: WIRING,
+    tests: TESTS,
+    find: 'if (env.PSEUDONYM_ALLOW_NO_TOKEN || clientTokenWarning(env) === undefined) return undefined;',
+    replace: 'return undefined;',
+  },
+  {
+    id: 'CT14',
+    what: 'the opt-out is ignored: it still refuses',
+    file: WIRING,
+    tests: TESTS,
+    find: 'if (env.PSEUDONYM_ALLOW_NO_TOKEN || clientTokenWarning(env) === undefined) return undefined;',
+    replace: 'if (clientTokenWarning(env) === undefined) return undefined;',
+  },
+  {
+    id: 'CT15',
+    what: 'the opt-out is on by default',
+    file: ENV,
+    tests: TESTS,
+    find: "PSEUDONYM_ALLOW_NO_TOKEN: booleanFlag('false'),",
+    replace: "PSEUDONYM_ALLOW_NO_TOKEN: booleanFlag('true'),",
+  },
+  {
+    id: 'CT16',
+    what: 'the refusal fires on loopback too',
+    file: WIRING,
+    tests: TESTS,
+    find: 'if (env.PSEUDONYM_ALLOW_NO_TOKEN || clientTokenWarning(env) === undefined) return undefined;',
+    replace:
+      'if (env.PSEUDONYM_ALLOW_NO_TOKEN || env.PSEUDONYM_GATEWAY_TOKEN !== undefined) return undefined;',
+  },
 ];

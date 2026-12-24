@@ -33,6 +33,10 @@ services:
     # says HOST=127.0.0.1, which nothing outside the container can reach. Its
     # NODE_ENV=development no longer matters: the start-up guard runs unless
     # PSEUDONYM_DISABLE_HARDENING=true (ADR-047).
+    # On 0.0.0.0 the gateway refuses to start without a client token
+    # (ADR-052 amendment): set PSEUDONYM_GATEWAY_TOKEN in .env. Since the
+    # port above is published on loopback only, PSEUDONYM_ALLOW_NO_TOKEN=true
+    # in .env is also a reasonable choice on your own machine.
     environment:
       HOST: 0.0.0.0
       PORT: '3000'

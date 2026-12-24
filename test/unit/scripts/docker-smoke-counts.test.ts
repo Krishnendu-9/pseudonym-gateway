@@ -17,7 +17,7 @@ import {
 const ROOT = join(import.meta.dirname, '..', '..', '..');
 
 describe('the smoke test check count', () => {
-  it('expects 31 checks in a plain run and 9 more with --models', () => {
+  it('expects 33 checks in a plain run and 10 more with --models', () => {
     expect(expectedChecks(false)).toBe(SMOKE_CHECKS);
     expect(expectedChecks(true)).toBe(SMOKE_CHECKS + SMOKE_CHECKS_WITH_MODELS);
   });

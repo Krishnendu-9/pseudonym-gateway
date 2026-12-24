@@ -26,6 +26,7 @@ describe('loadEnv', () => {
       PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS: false,
       PSEUDONYM_PLACEHOLDER_INSTRUCTION: false,
       PSEUDONYM_METRICS: false,
+      PSEUDONYM_ALLOW_NO_TOKEN: false,
     });
   });
 
@@ -231,6 +232,9 @@ describe('loadEnv', () => {
     ['PSEUDONYM_PLACEHOLDER_INSTRUCTION', '0'],
     ['PSEUDONYM_DISABLE_HARDENING', 'TRUE'],
     ['PSEUDONYM_DISABLE_HARDENING', '1'],
+    // A typo must refuse to start rather than open the gateway (ADR-052 amendment).
+    ['PSEUDONYM_ALLOW_NO_TOKEN', 'yes'],
+    ['PSEUDONYM_ALLOW_NO_TOKEN', 'TRUE'],
   ])('rejects %s=%s', (name, value) => {
     expect(() => loadEnv({ ...REQUIRED, [name]: value })).toThrow(
       `Invalid environment variables: ${name}`,

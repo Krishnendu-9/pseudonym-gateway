@@ -8,6 +8,7 @@ import {
   allowValuesWarning,
   baseUrlWarning,
   chatProvider,
+  clientTokenRefusal,
   clientTokenWarning,
   DETECTION_MAX_QUEUE_DEFAULT,
   DETECTION_TIMEOUT_MS_DEFAULT,
@@ -163,6 +164,48 @@ describe('clientTokenWarning (ADR-052)', () => {
     ).toBeUndefined();
     expect(clientTokenWarning(loadEnv({ PSEUDONYM_MODEL: 'm' }))).toBeUndefined();
     expect(clientTokenWarning(loadEnv({ PSEUDONYM_MODEL: 'm', HOST: '::1' }))).toBeUndefined();
+  });
+});
+
+describe('clientTokenRefusal (ADR-052 amendment)', () => {
+  const token = 'gateway-token-0123456789abcdefghij';
+  const refusal = (env: Record<string, string>) =>
+    clientTokenRefusal(loadEnv({ PSEUDONYM_MODEL: 'm', ...env }));
+
+  it('refuses no token on an address others may reach, naming HOST and both fixes', () => {
+    for (const host of ['0.0.0.0', '192.168.1.20', '::', 'gateway.internal']) {
+      expect(refusal({ HOST: host })).toBe(
+        `PSEUDONYM_GATEWAY_TOKEN is unset and HOST ${JSON.stringify(host)} is not a ` +
+          'loopback address: set PSEUDONYM_GATEWAY_TOKEN (at least 32 characters), or set ' +
+          'PSEUDONYM_ALLOW_NO_TOKEN=true to serve anyone who can reach the port',
+      );
+    }
+  });
+
+  it('starts with a token', () => {
+    expect(refusal({ HOST: '0.0.0.0', PSEUDONYM_GATEWAY_TOKEN: token })).toBeUndefined();
+  });
+
+  it('starts with the opt-out, and the warning is still printed', () => {
+    const env = { HOST: '0.0.0.0', PSEUDONYM_ALLOW_NO_TOKEN: 'true' };
+    expect(refusal(env)).toBeUndefined();
+    expect(clientTokenWarning(loadEnv({ PSEUDONYM_MODEL: 'm', ...env }))).toBeDefined();
+  });
+
+  it('only "true" opts out: "false" still refuses', () => {
+    expect(refusal({ HOST: '0.0.0.0', PSEUDONYM_ALLOW_NO_TOKEN: 'false' })).toBeDefined();
+  });
+
+  it('starts on loopback without a token, as before (the default HOST included)', () => {
+    expect(refusal({})).toBeUndefined();
+    for (const host of ['127.0.0.1', '127.0.0.2', 'localhost', '::1']) {
+      expect([host, refusal({ HOST: host })]).toEqual([host, undefined]);
+    }
+  });
+
+  it('never prints the token, whatever else is set', () => {
+    const text = String(refusal({ HOST: '0.0.0.0' }));
+    expect(text).not.toContain(token);
   });
 });
 

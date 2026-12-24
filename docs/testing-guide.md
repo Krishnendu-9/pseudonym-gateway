@@ -4279,12 +4279,12 @@ npx tsx scripts/docker-smoke.ts pseudonym-gateway:local
 npx tsx scripts/docker-smoke.ts --models models pseudonym-gateway:local   # also names on (needs npm run fetch:model)
 ```
 
-It runs 31 checks, plus 9 more with `--models` (40 in all), in four
-groups (counts since ADR-046 amendment F, 2026-10-14). The counts are
+It runs 33 checks, plus 10 more with `--models` (43 in all), in four
+groups (counts since the ADR-052 amendment, 2026-12-24). The counts are
 `scripts/docker-smoke-counts.ts`'s: the script fails a run that makes any
 other number, and `docker-smoke-counts.test.ts` fails while this sentence
 states another (ADR-046 amendment H). Its last line gives the number it
-made ("docker smoke: all 40 checks passed"): the counter itself is
+made ("docker smoke: all 43 checks passed"): the counter itself is
 checked only by such a run, so that is where to read it. Run it from
 the repository's root: one check reads `.env.example`.
 
@@ -4293,13 +4293,15 @@ the repository's root: one check reads `.env.example`.
 - **Its configuration.** The user, the environment (including that
   `PSEUDONYM_DISABLE_HARDENING` is not set), the command and the health
   check.
-- **Five refusals.** Three from the ADR-016 guard; the guard again with
-  `--env-file .env.example` (ADR-047, the case ADR-046 found); and names on
-  with no model. Each is limited to 60 s.
+- **Six refusals.** Three from the ADR-016 guard; the guard again with
+  `--env-file .env.example` (ADR-047, the case ADR-046 found); names on
+  with no model; and no client token on 0.0.0.0 (ADR-052 amendment). Each
+  is limited to 60 s.
 - **Serving.** A stub provider, which is the image itself running a small
-  `node -e` server, on a private Docker network. A request with a
-  synthetic email goes through the published port, and the stub's log is
-  checked. It is never printed.
+  `node -e` server, on a private Docker network. The gateway runs with a
+  fresh client token; a request without it must get a 401. A request with
+  the token and a synthetic email goes through the published port, and
+  the stub's log is checked: one request only. It is never printed.
 
 It prints check names, paths and exit codes only. It needs Docker and
 `tar` on the PATH. CI runs it in its own job (`docker` in `ci.yml`), with
@@ -4499,30 +4501,53 @@ plus one small fix: `PORT` above 65535 is refused at start-up
   parsed; `/health` open; neither a right nor a wrong token in any log
   line, and the provider sent its own key, never the token; with no token
   set, requests served whatever header they carry.
-- `env.test.ts`: the token's format, and `isLoopbackListenHost`;
-  `wiring.test.ts`: the token reaches the server from its own variable, and
-  the start-up warning.
+- `env.test.ts`: the token's format, `isLoopbackListenHost`, and that
+  `PSEUDONYM_ALLOW_NO_TOKEN` takes only `true` or `false`;
+  `wiring.test.ts`: the token reaches the server from its own variable,
+  the start-up warning, and (ADR-052 amendment, 2026-12-24) the refusal:
+  no token off loopback refuses, naming HOST and both ways out; a token
+  or the opt-out starts; loopback starts as before.
 - The tests were written with the code, so the mutations are what shows
   they can fail. **Mutations** (`scripts/mutations/client-token.ts`, the
-  four files, 140 tests):
+  four files, 190 tests, run 2026-12-24):
 
-| Id   | Mutation                                             | Failed    |
-| ---- | ---------------------------------------------------- | --------- |
-| CT1  | the server never refuses a request                   | 9 of 140  |
-| CT2  | any bearer token is accepted                         | 6 of 140  |
-| CT3  | a request with no usable token is accepted           | 17 of 140 |
-| CT4  | the scheme must be written in lower case             | 8 of 140  |
-| CT5  | anything after the token is ignored                  | 1 of 140  |
-| CT6  | the token is checked after the body is parsed        | 3 of 140  |
-| CT7  | the token never reaches the server                   | 1 of 140  |
-| CT8  | the provider's key is used as the client token       | 1 of 140  |
-| CT9  | a token of any length is accepted at start-up        | 1 of 140  |
-| CT10 | the warning is printed on loopback instead of off it | 2 of 140  |
-| CT11 | `::1` is not recognised as loopback                  | 2 of 140  |
-| CT12 | the 401 carries no WWW-Authenticate                  | 4 of 140  |
+| Id   | Mutation                                                                 | Failed    |
+| ---- | ------------------------------------------------------------------------ | --------- |
+| CT1  | the server never refuses a request                                       | 9 of 190  |
+| CT2  | any bearer token is accepted                                             | 6 of 190  |
+| CT3  | a request with no usable token is accepted                               | 17 of 190 |
+| CT4  | the scheme must be written in lower case                                 | 8 of 190  |
+| CT5  | anything after the token is ignored                                      | 1 of 190  |
+| CT6  | the token is checked after the body is parsed                            | 3 of 190  |
+| CT7  | the token never reaches the server                                       | 1 of 190  |
+| CT8  | the provider's key is used as the client token                           | 1 of 190  |
+| CT9  | a token of any length is accepted at start-up                            | 1 of 190  |
+| CT10 | the warning is printed on loopback instead of off it                     | 8 of 190  |
+| CT11 | `::1` is not recognised as loopback                                      | 3 of 190  |
+| CT12 | the 401 carries no WWW-Authenticate                                      | 4 of 190  |
+| CT13 | the refusal never fires: an open gateway starts, as before the amendment | 2 of 190  |
+| CT14 | the opt-out is ignored: it still refuses                                 | 1 of 190  |
+| CT15 | the opt-out is on by default                                             | 2 of 190  |
+| CT16 | the refusal fires on loopback too                                        | 1 of 190  |
 
-12 of 12 caught. The first hygiene run found a public address typed in a
+16 of 16 caught. The first hygiene run found a public address typed in a
 new test row (bug-log 77).
+
+### The held-out intervals (ADR-064)
+
+- `score.test.ts`: `wilson()` against the published values for 0/10,
+  5/10 and 10/10; inside 0 to 1 with width at 0/n and n/n; narrower as
+  the sample grows; the printed interval widened outwards.
+- `report.test.ts`: the interval column in the held-out table only, laid
+  out as Prettier would; `readme-facts.test.ts`: the README's interval,
+  computed from `eval/baseline.json`.
+- **Mutations** (`scripts/mutations/intervals.ts`, 76 tests, run
+  2026-12-24): a 90% interval (W1), the textbook half-width (W2), the
+  high end cut down (W3) or the low end rounded up (W4), the column
+  dropped from the held-out table (W5) or added to the generated set's
+  (W6). 6 of 6 caught, each failing 2 to 5 tests. `readme-facts.ts` gained
+  I1 (the README's interval) and PR1 and PR2 (the Presidio line against
+  `eval/presidio-result.json`): 28 of 28 caught.
 
 ### The shutdown drain (ADR-053)
 
@@ -4996,6 +5021,10 @@ containers, then scores 20 texts per dataset through every column, and
 prints no result. The second is the measured run, which is only made
 once ADR-062 is committed. Stop the containers afterwards with
 `docker rm -f presidio-default presidio-india`.
+
+The measured run was made on 2026-12-24, exactly as above. Its output
+file is checked in as `eval/presidio-result.json` (counts only), and
+`test/unit/readme-facts.test.ts` checks the README's line against it.
 
 ### Mutations (`scripts/mutations/presidio.ts`, 19 of 19 caught)
 

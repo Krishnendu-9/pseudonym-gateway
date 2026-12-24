@@ -13,11 +13,13 @@
 //     inspect flag in NODE_OPTIONS and a start without --disable-sigusr1,
 //     and still refuses with a .env made from .env.example passed by
 //     --env-file (ADR-047); names on with no model mounted refuses to start
-//     (ADR-036);
-//  4. serving: with a stub provider on a private network, a request with
-//     a synthetic email is answered with the email restored, the stub saw
-//     only its placeholder, Docker's own health check says healthy, and the
-//     gateway's process does not run as root.
+//     (ADR-036); no client token on 0.0.0.0 refuses to start (ADR-052
+//     amendment);
+//  4. serving, with a client token: with a stub provider on a private
+//     network, a request without the token gets a 401, a request with a
+//     synthetic email is answered with the email restored, the stub saw
+//     only that one request and only its placeholder, Docker's own health
+//     check says healthy, and the gateway's process does not run as root.
 // With `--models <dir>` (the directory `npm run fetch:model` fills), it also
 // serves with names on and that directory mounted read-only, and checks that
 // a synthetic name reaches the stub only as its placeholder. CI runs it with
@@ -29,6 +31,7 @@
 // or the stub's log (rule 5).
 
 import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { countProblem, summaryLine } from './docker-smoke-counts.js';
 
@@ -221,6 +224,11 @@ check('the image has a health check', (config.Healthcheck?.Test?.length ?? 0) > 
 // --- 3. Refusals -----------------------------------------------------------
 
 const MODEL = ['-e', 'PSEUDONYM_MODEL=smoke-model'];
+// The image listens on 0.0.0.0, so it refuses to start without a client
+// token (ADR-052 amendment). A fresh one per run, used only here and never
+// printed.
+const GATEWAY_TOKEN = randomBytes(24).toString('hex');
+const TOKEN = ['-e', `PSEUDONYM_GATEWAY_TOKEN=${GATEWAY_TOKEN}`];
 // A refusal exits within seconds. One that does not refuse would serve
 // forever, so each run is named, given a limit, and removed afterwards.
 const REFUSAL_LIMIT_MS = 60_000;
@@ -264,8 +272,13 @@ refuses(
 );
 refuses(
   'names on with no model mounted refuses to start',
-  ['--ulimit', 'core=0', ...MODEL, '-e', 'PSEUDONYM_NAMES=true', image],
+  ['--ulimit', 'core=0', ...MODEL, ...TOKEN, '-e', 'PSEUDONYM_NAMES=true', image],
   'NAME_MODEL_FILE_MISSING',
+);
+refuses(
+  'no client token on 0.0.0.0 refuses to start (ADR-052 amendment)',
+  ['--ulimit', 'core=0', ...MODEL, image],
+  'client problem: PSEUDONYM_GATEWAY_TOKEN is unset',
 );
 
 // --- 4. Serving ------------------------------------------------------------
@@ -350,6 +363,7 @@ async function serves({
       '2s',
       ...options,
       ...MODEL,
+      ...TOKEN,
       '-e',
       `PSEUDONYM_PROVIDER_BASE_URL=http://${stub}:11434/v1`,
       image!,
@@ -383,15 +397,30 @@ async function serves({
       );
     }
 
+    const chat = JSON.stringify({
+      model: 'smoke-model',
+      messages: [{ role: 'user', content: `Please write to ${value} today.` }],
+    });
+    // Without the token: 401, and nothing reaches the stub (counted below).
+    const unauthorised = await request(
+      `http://${address}/v1/chat/completions`,
+      { method: 'POST', headers: { 'content-type': 'application/json' }, body: chat },
+      60_000,
+    );
+    check(
+      named('a chat completion without the client token is refused with 401'),
+      unauthorised?.status === 401,
+      `status ${unauthorised?.status}`,
+    );
     const response = await request(
       `http://${address}/v1/chat/completions`,
       {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: 'smoke-model',
-          messages: [{ role: 'user', content: `Please write to ${value} today.` }],
-        }),
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${GATEWAY_TOKEN}`,
+        },
+        body: chat,
       },
       60_000,
     );

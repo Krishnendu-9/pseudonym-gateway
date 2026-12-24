@@ -119,8 +119,8 @@ export function valueKey(type: DetectionType, surface: string): string {
       return normalised.toLowerCase();
     case 'PERSON':
       // As written, ignoring case and spacing, like DOB: "Asha Rao" and
-      // "ASHA  RAO" are one person. "Asha" and "Asha Rao" are two values
-      // (Phase 6 decision: a part of a name is not linked to the whole).
+      // "ASHA  RAO" are one person. "Asha" and "Asha Rao" are two values: a
+      // first name alone may be someone else, so it is not linked to the whole.
       return normalised.toLowerCase().replace(/\s+/g, ' ');
     case 'SECRET':
       // Exactly as written: two passwords that differ only in case are two

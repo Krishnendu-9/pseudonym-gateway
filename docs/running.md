@@ -112,6 +112,13 @@ the runtime is never loaded, and an image without it would be 290 MB
 unpacked and an 86 MB download. The model
 is never inside it ([ADR-046](decisions.md#adr-046), amendment B).
 
+First set a client token in `.env`: `PSEUDONYM_GATEWAY_TOKEN=` followed
+by at least 32 characters (`openssl rand -hex 16` makes one), and give it
+to your client as its API key. A container listens on 0.0.0.0, and
+without a token it refuses to start (ADR-052 amendment). On your own
+machine, where the port is published on loopback only,
+`PSEUDONYM_ALLOW_NO_TOKEN=true` instead starts it without one.
+
 ```bash
 docker compose up --build    # gateway on http://127.0.0.1:3000/v1
 ```
@@ -149,10 +156,12 @@ Without compose:
 
 ```bash
 docker build -t pseudonym-gateway .
+TOKEN=$(openssl rand -hex 16)   # the client sends it as its API key
 docker run --init --ulimit core=0 --read-only --cap-drop ALL \
   --security-opt no-new-privileges -p 127.0.0.1:3000:3000 \
   -e PSEUDONYM_MODEL=qwen3:4b-instruct-2507-q4_K_M \
   -e PSEUDONYM_PROVIDER_BASE_URL=http://host.docker.internal:11434/v1 \
+  -e PSEUDONYM_GATEWAY_TOKEN="$TOKEN" \
   pseudonym-gateway
 ```
 
@@ -173,8 +182,9 @@ with that set.
 loopback default protects a process on a host, not a container, so
 publish the port on `127.0.0.1` (as above) unless a network boundary in
 front of the gateway is meant to decide who reaches it. To require a
-token from every client as well, set `PSEUDONYM_GATEWAY_TOKEN`; without
-it the container prints a `client warning` line at start-up
+token from every client as well, set `PSEUDONYM_GATEWAY_TOKEN`. Since
+2026-12-24 a container without one refuses to start, unless
+`PSEUDONYM_ALLOW_NO_TOKEN=true` is set
 ([Who can call it](threat-model.md#who-can-call-it)).
 
 **Person names:** run `npm run fetch:model`, set `PSEUDONYM_NAMES=true`,
@@ -221,6 +231,8 @@ built image, not the Dockerfile:
   missing `--disable-sigusr1`, and still refuses with `.env.example` passed
   by `--env-file`;
 - names on with no model mounted refuses to start;
+- no client token refuses to start, and a request without the token
+  gets a 401 (ADR-052 amendment);
 - a real request with a synthetic email, sent through the published port
   to a stub provider, comes back with the email restored, and the stub
   received only its placeholder;

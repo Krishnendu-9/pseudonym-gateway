@@ -4,10 +4,12 @@
 # run by CI.
 #
 # Run it with the core dump limit at zero, or the start-up guard refuses to
-# start (ADR-016), and publish the port on loopback unless the network in
-# front of it is meant to reach it:
+# start (ADR-016), with a client token, or it refuses to start on 0.0.0.0
+# (ADR-052 amendment), and publish the port on loopback unless the network
+# in front of it is meant to reach it:
 #   docker run --init --ulimit core=0 -p 127.0.0.1:3000:3000 \
-#     -e PSEUDONYM_MODEL=... -e PSEUDONYM_PROVIDER_BASE_URL=... pseudonym-gateway
+#     -e PSEUDONYM_MODEL=... -e PSEUDONYM_PROVIDER_BASE_URL=... \
+#     -e PSEUDONYM_GATEWAY_TOKEN=... pseudonym-gateway
 
 # Debian 12 (glibc), not Alpine: onnxruntime-node ships only a glibc build
 # and fails to load on musl (checked by loading it, ADR-046). Bookworm is
@@ -43,7 +45,9 @@ FROM base AS runtime
 # (ADR-047). HOST=0.0.0.0: the loopback default would make the gateway
 # unreachable from outside the container, so inside it the default's
 # protection is gone and the network boundary is what limits who can reach
-# it (ADR-046).
+# it (ADR-046). On 0.0.0.0 the gateway refuses to start without
+# PSEUDONYM_GATEWAY_TOKEN, unless PSEUDONYM_ALLOW_NO_TOKEN=true (ADR-052
+# amendment).
 # ORT_DISABLE_TELEMETRY: ONNX Runtime's Linux build sends Microsoft
 # telemetry by default; the gateway forces it off in code before the name
 # thread starts (name-worker.ts), and it is declared here so that the image

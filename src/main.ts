@@ -10,6 +10,7 @@ import {
   allowValuesWarning,
   baseUrlWarning,
   chatProvider,
+  clientTokenRefusal,
   clientTokenWarning,
   metricsWarning,
   modelNameWarning,
@@ -82,8 +83,16 @@ if (modelWarning !== undefined) process.stderr.write(`provider warning: ${modelW
 const urlWarning = baseUrlWarning(env);
 if (urlWarning !== undefined) process.stderr.write(`provider warning: ${urlWarning}\n`);
 
-// No client token on an address others may reach (ADR-052): it starts, and
-// says so.
+// No client token on an address others may reach: refused, unless
+// PSEUDONYM_ALLOW_NO_TOKEN=true asks for it (ADR-052 amendment). After the
+// guard, so a hardening problem is still reported as one.
+const tokenRefusal = clientTokenRefusal(env);
+if (tokenRefusal !== undefined) {
+  process.stderr.write(`client problem: ${tokenRefusal}\n`);
+  process.exit(1);
+}
+
+// Asked for with PSEUDONYM_ALLOW_NO_TOKEN=true: it starts, and says so.
 const tokenWarning = clientTokenWarning(env);
 if (tokenWarning !== undefined) process.stderr.write(`client warning: ${tokenWarning}\n`);
 

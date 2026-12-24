@@ -57,7 +57,7 @@ the names they still miss, or accepts that every name is sent
 
 ## Who can call it
 
-**Who can call it.** By default the gateway authenticates no one: anyone
+**Who can call it.** Without a token the gateway authenticates no one: anyone
 who can reach its port sends requests with the provider's key, using the
 operator's quota, and with names on can fill the name queue. They cannot
 read another request's values (the mapping lives for one request). Set
@@ -65,9 +65,10 @@ read another request's values (the mapping lives for one request). Set
 `Authorization: Bearer <token>`, which is what an OpenAI client sends as
 its `apiKey`; one without it gets a 401 before its body is read. It is one
 token shared by every client, not per-client keys, and over plain HTTP it
-travels in clear: off loopback, put TLS in front. Started without a token
-on an address other machines may reach, the gateway says so
-([ADR-052](decisions.md#adr-052)).
+travels in clear: off loopback, put TLS in front. Without a token, on an
+address other machines may reach, the gateway refuses to start unless
+`PSEUDONYM_ALLOW_NO_TOKEN=true` asks for it, and then says so
+([ADR-052](decisions.md#adr-052) and its amendment).
 
 ## The policy: blocked and allowed types
 

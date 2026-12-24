@@ -181,7 +181,7 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-049](#adr-049) | What "done" means for Phase 8, set before Phase 8 is checked                                         | 2026-10-16 | accepted 2026-10-16 (D2); Phase 8 done 2026-10-16 (the user's ruling) | the check, its rulings, two corrections and the final re-check, 2026-10-16                                                                                                                              |
 | [ADR-050](#adr-050) | A dependency audit gate in CI, and a weekly audit on its own                                         | 2026-11-04 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-051](#adr-051) | The provider adapter never follows a redirect                                                        | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
-| [ADR-052](#adr-052) | An optional client token for the chat endpoint                                                       | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-052](#adr-052) | An optional client token for the chat endpoint                                                       | 2026-11-30 | accepted (the user's decision)                                        | amendment 2026-12-24 (refuse to start without a token off loopback)                                                                                                                                     |
 | [ADR-053](#adr-053) | Shutting down without cutting requests in flight                                                     | 2026-11-30 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-054](#adr-054) | Moving off Node 22 before its end of life                                                            | 2026-11-30 | proposed                                                              | —                                                                                                                                                                                                       |
 | [ADR-055](#adr-055) | The README keeps the overview; the measured results move to docs                                     | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
@@ -191,8 +191,9 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-059](#adr-059) | A local playground against a stub provider                                                           | 2026-12-01 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-060](#adr-060) | Vitest 5.1.2, for two advisories in 5.0.2                                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-061](#adr-061) | Detection in a pool of worker threads, behind a bounded queue                                        | 2026-12-19 | accepted (the user's decision)                                        | result 2026-12-20 (kept; bug 79 closed)                                                                                                                                                                 |
-| [ADR-062](#adr-062) | Comparing detection with Microsoft Presidio, on three datasets                                       | 2026-12-19 | proposed (plan; to be committed before the run)                       | —                                                                                                                                                                                                       |
+| [ADR-062](#adr-062) | Comparing detection with Microsoft Presidio, on three datasets                                       | 2026-12-19 | measured 2026-12-24 (plan committed before the run)                   | result 2026-12-24 (published as measured)                                                                                                                                                               |
 | [ADR-063](#adr-063) | A static demo page that runs the real code in the browser                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-064](#adr-064) | A 95% interval beside every held-out figure                                                          | 2026-12-24 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 
 ¹ No status of its own. The preamble above says each entry records an
 accepted decision, and nothing in the entry says otherwise; where part of
@@ -15800,6 +15801,31 @@ plus a limit on requests in flight.
   unset), and the env rules in `env.test.ts`. Mutations in
   `scripts/mutations/client-token.ts`.
 
+### Amendment (2026-12-24, the user's decision): refuse to start instead of warning
+
+**Why.** A review found the warning was not enough (finding PG-2): a
+container started with no token prints one line and then serves anyone
+who reaches the port with the operator's provider key. The Compose file
+publishes the port on loopback only, but `docker run -p 3000:3000`
+publishes it on every interface of the host.
+
+**Decision.** With no `PSEUDONYM_GATEWAY_TOKEN` and a `HOST` that is not
+loopback, the gateway refuses to start (`client problem: …`, exit 1),
+naming both ways out. `PSEUDONYM_ALLOW_NO_TOKEN=true` starts it anyway,
+with the old warning; like `PSEUDONYM_DISABLE_HARDENING`, the unsafe
+state has to be asked for by name, and any value but `true` or `false`
+refuses to start. Loopback without a token starts as before. The check
+runs after the hardening guard, so a hardening problem is still reported
+as one.
+
+**Consequences.** Every container now needs a token or the opt-out,
+Compose included: its comments, `.env.example` and the Dockerfile say so.
+The Docker smoke test now covers the token after all: one refusal (no
+token on 0.0.0.0) and, in each serving run, a 401 without the token,
+with the stub still receiving exactly one request (33 checks, 43 with
+`--models`). Tests in `wiring.test.ts` and `env.test.ts`; mutations
+CT13 to CT16.
+
 ---
 
 <a id="adr-053"></a>
@@ -16592,11 +16618,10 @@ had no failed request in any scenario and an event-loop p99 of at most
 
 ## ADR-062: Comparing detection with Microsoft Presidio, on three datasets (2026-12-19; plan)
 
-**Status.** Proposed: a measurement plan. The user chose this design
-(Presidio in Docker, three datasets, this project's own scorer). It is
-committed before the measured run (rule 6). Nothing is published until
-that run is made, and then everything below is published, whatever it
-shows.
+**Status.** Measured on 2026-12-24 (result at the end of this entry). The
+user chose this design (Presidio in Docker, three datasets, this
+project's own scorer), and it was committed on 2026-12-19, before the
+measured run (rule 6). Everything below was published, as it came out.
 
 **Context.** Presidio is Microsoft's open-source PII detector: regular
 expressions with checksums and context words, plus a spaCy NER model for
@@ -16696,6 +16721,23 @@ the label mapping, sampling, the ignored spans, the table),
 coverage gate). Docker and the dataset are needed only to run it. No
 Python and no new dependency in the repository.
 
+**Result (2026-12-24).** Run as planned, with `--names`, on the pinned
+image and dataset; the plumbing check passed first, and no ai4privacy
+record was left out. Node 26.15.1 on the i5-12450H. The tables, and what
+they show, are in
+[Measured results](results.md#compared-with-microsoft-presidio); the
+counts are stored in `eval/presidio-result.json`, which
+`test/unit/readme-facts.test.ts` checks the README's line against. In
+short: Pseudonym redacted more on the generated set (88.2% with names
+off, against 64.2% for Presidio's best setup) and on the held-out set's
+values other than names (65 of 73 against 50). On ai4privacy, Presidio
+redacted more (91.3% by default, against 79.5% for Pseudonym with names
+on), mostly dates of birth and account numbers. Pseudonym made far fewer
+over-redactions on all three. The expected shape held, except that
+Presidio also redacted more account numbers and IP addresses on
+ai4privacy, which the plan did not foresee. Neither system was changed
+because of it.
+
 ---
 
 <a id="adr-063"></a>
@@ -16748,3 +16790,44 @@ bundle, the built bundle imported and run, the page's CSP, the
 notices). The page says what it is, a stub and not a model, and that
 nothing leaves it. It is a demo of the redaction code, not of the
 gateway: the README says which is which.
+
+---
+
+<a id="adr-064"></a>
+
+## ADR-064: A 95% interval beside every held-out figure (2026-12-24; the user's decision)
+
+**Status.** Accepted. The user asked for confidence intervals after a
+review pointed out that the held-out set is too small to read as
+percentages.
+
+**Context.** The held-out set has 73 labelled values other than names,
+2 to 22 per type. "CARD 4/7 (57.1%)" reads like a measurement but says
+little: with seven values, the true share could be anywhere from about
+a quarter to most of them. The table gave no sign of that.
+
+**Options.**
+
+1. Leave the table as it is and say "small sample" in prose.
+2. A 95% interval with the textbook formula, p ± 1.96·√(p(1−p)/n). It
+   gives a width of zero at 0/n and n/n ("3/3, 100% to 100%") and runs
+   outside 0 to 1 on small samples, which is exactly this set.
+3. A 95% Wilson score interval. It stays inside 0 to 1, has width at
+   0/n and n/n, and is the usual choice for small samples.
+
+**Decision: 3.** A column "Redacted, 95% interval" after "Redacted (any
+type)", in the held-out table only, with one sentence saying to read
+the interval rather than the percentage. The generated set has 153
+values per type, and its author also wrote the detectors, so an
+interval there would suggest a precision it does not have. The README's
+held-out headline gets one sentence with its interval.
+
+Printed the way ADR-049 prints results: the low end is cut down and the
+high end rounded up to one decimal, so the printed interval always
+contains the computed one.
+
+**Consequences.** `wilson()` and `interval()` in `eval/score.ts`, tested
+against the published values for 0/10, 5/10 and 10/10. The counts and
+`eval/baseline.json` do not change; only the results block, which `npx
+tsx eval/run.ts --update` regenerates. `test/unit/readme-facts.test.ts`
+computes the README's interval from the stored counts.

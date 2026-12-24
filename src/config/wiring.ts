@@ -46,9 +46,10 @@ export function providerConfig(env: Env): OpenAICompatibleConfig {
 
 /**
  * What the configured provider was measured refusing for the configured
- * model: exact provider, exact model name (ADR-041 section 16, K1). A model
- * with no entry has none, and a provider's refusal of it reaches the client
- * as 4b's 400.
+ * model, matched on the exact provider and the exact model name (ADR-041).
+ * Refusing those here sends nothing to a provider that would refuse anyway.
+ * A model with no entry has none, and if the provider refuses a request for
+ * it, the client gets the provider's 400, passed on as a safe error.
  */
 function modelRefusals(env: Env): ModelRefusals | undefined {
   const refusals = PROFILES[env.PSEUDONYM_PROVIDER].refusals;
@@ -63,9 +64,10 @@ const withoutPrefix = (model: string): string =>
 
 /**
  * A start-up warning when the configured model has no measured refusals but
- * differs only by a leading `models/` from a model that does (ADR-041
- * section 16, decision B). Falling through to 4b is correct, but could not be
- * noticed otherwise. Names both models: configuration, not request content.
+ * differs only by a leading `models/` from a model that does (ADR-041).
+ * Starting without the checks is correct, since the provider still refuses
+ * what it refuses, but the operator would not notice that the checks are
+ * off. Names both models: configuration, not request content.
  */
 export function modelNameWarning(env: Env): string | undefined {
   const profile = PROFILES[env.PSEUDONYM_PROVIDER];
@@ -84,7 +86,7 @@ export function modelNameWarning(env: Env): string | undefined {
 
 /**
  * A start-up warning when the provider's key will be sent over plain HTTP
- * (ADR-041 section 16, amendment item 3). loadEnv already refused every
+ * (ADR-041). loadEnv already refused every
  * plain-HTTP base URL that is not loopback while a key is set, so this is
  * the loopback case: it starts, and says so. Names the variables, never the
  * URL, which can carry a user name and password.
@@ -102,9 +104,10 @@ export function baseUrlWarning(env: Env): string | undefined {
 /**
  * A start-up warning when no client token is set and the gateway listens on
  * an address other machines may reach (ADR-052): anyone who can reach the
- * port then sends requests with the provider's key. The image sets
- * HOST=0.0.0.0, so a container without a token always prints it. Names the
- * variables and HOST's value, which is configuration, not a secret.
+ * port then sends requests with the provider's key. Since the ADR-052
+ * amendment that state refuses to start (clientTokenRefusal), so this line
+ * is printed only when PSEUDONYM_ALLOW_NO_TOKEN=true asked for it. Names
+ * the variables and HOST's value, which is configuration, not a secret.
  */
 export function clientTokenWarning(env: Env): string | undefined {
   if (env.PSEUDONYM_GATEWAY_TOKEN !== undefined || isLoopbackListenHost(env.HOST)) {
@@ -114,6 +117,23 @@ export function clientTokenWarning(env: Env): string | undefined {
     `PSEUDONYM_GATEWAY_TOKEN is unset and HOST ${JSON.stringify(env.HOST)} is not a ` +
     'loopback address: anyone who can reach the port can send requests with the ' +
     "provider's key"
+  );
+}
+
+/**
+ * Why the gateway must not start, or undefined (ADR-052 amendment): no
+ * client token, an address other machines may reach, and no
+ * PSEUDONYM_ALLOW_NO_TOKEN=true. The Docker image listens on 0.0.0.0, so a
+ * container started without a token or the opt-out refuses. A warning was
+ * not enough: a container printed it and served anyone. Says how to fix
+ * it; names the variables and HOST's value, never a token.
+ */
+export function clientTokenRefusal(env: Env): string | undefined {
+  if (env.PSEUDONYM_ALLOW_NO_TOKEN || clientTokenWarning(env) === undefined) return undefined;
+  return (
+    `PSEUDONYM_GATEWAY_TOKEN is unset and HOST ${JSON.stringify(env.HOST)} is not a ` +
+    'loopback address: set PSEUDONYM_GATEWAY_TOKEN (at least 32 characters), or set ' +
+    'PSEUDONYM_ALLOW_NO_TOKEN=true to serve anyone who can reach the port'
   );
 }
 
@@ -225,22 +245,23 @@ export function serverConfig(env: Env): ServerConfig {
   };
 }
 
-// The name detector's defaults (ADR-037, Phase 6b step 4b follow-up).
+// The name detector's defaults (ADR-037).
 //
-// The timeout is derived: the time the largest request the default body
-// limit allows would take at the slowest name-detection speed ever measured
-// on a full 256 KiB body, with a margin. Slowest: 525.889 ms per KiB, B
-// 524.319 + F 1.570, the comparison script's run of 2026-10-03
-// (D:/pseudonym-6a/runs/2026-10-03-move-after, on the author's machine and
-// not in the repository; ADR-037 records the figure); every other full-body run,
-// script or gateway, was between 275.0 and 442.1. 256 KiB at that speed is
+// The timeout is derived, not chosen: it is how long the largest request
+// the default body limit allows would take at the slowest name-detection
+// speed ever measured on a full 256 KiB body, with a margin. Slowest:
+// 525.889 ms per KiB, from the comparison script's run of 2026-10-03
+// (ADR-037 records the figure); every other full-body run, script or
+// gateway, was between 275.0 and 442.1. 256 KiB at that speed is
 // 525.889 x 256 = 134,627.6 ms (134.7 s; times shown rounded up, ADR-049).
 // The margin, 1.5, covers the gateway's own path being slower than the
 // script's (up to 1.21 times in the one session that measured both) with
-// room to spare: 201,941.4 ms, rounded up to the second, 202 s. If the body limit
-// is raised, this no longer covers the largest request, and option 1 of
-// ADR-037's step 4b decision (never stop a long call) no longer holds as
-// decided: see PSEUDONYM_MAX_BODY_BYTES in env.ts.
+// room to spare: 201,941.4 ms, rounded up to the second, 202 s.
+// Why it must cover the largest request: a name call is never stopped
+// part-way, because stopping the thread mid-inference ends the whole
+// process (bug-log 68). A shorter timeout would refuse a legitimate large
+// request while its call still runs to the end. If the body limit is
+// raised, this no longer holds: see PSEUDONYM_MAX_BODY_BYTES in env.ts.
 const SLOWEST_MS_PER_KIB = 525.889;
 const LARGEST_TEXT_KIB = 256;
 const TIMEOUT_MARGIN = 1.5;

@@ -27,17 +27,17 @@ const mutation = (
 export const MUTATIONS: readonly Mutation[] = [
   mutation(
     'K1',
-    'a plain run expects 32 checks',
+    'a plain run expects 34 checks',
     COUNTS,
-    'SMOKE_CHECKS = 31;',
-    'SMOKE_CHECKS = 32;',
+    'SMOKE_CHECKS = 33;',
+    'SMOKE_CHECKS = 34;',
   ),
   mutation(
     'K2',
-    '--models adds 10 checks',
+    '--models adds 11 checks',
     COUNTS,
-    'SMOKE_CHECKS_WITH_MODELS = 9;',
     'SMOKE_CHECKS_WITH_MODELS = 10;',
+    'SMOKE_CHECKS_WITH_MODELS = 11;',
   ),
   mutation(
     'K3',
@@ -56,17 +56,17 @@ export const MUTATIONS: readonly Mutation[] = [
   ),
   mutation(
     'G1',
-    'the testing guide says 30 checks in a plain run',
+    'the testing guide says 32 checks in a plain run',
     GUIDE,
-    'It runs 31 checks, plus 9 more',
-    'It runs 30 checks, plus 9 more',
+    'It runs 33 checks, plus 10 more',
+    'It runs 32 checks, plus 10 more',
   ),
   mutation(
     'G2',
-    'the testing guide says 41 in all',
+    'the testing guide says 44 in all',
     GUIDE,
-    '(40 in all), in four',
-    '(41 in all), in four',
+    '(43 in all), in four',
+    '(44 in all), in four',
   ),
   mutation(
     'P1',
