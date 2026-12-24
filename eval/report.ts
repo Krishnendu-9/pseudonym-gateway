@@ -6,7 +6,14 @@ import { rowOf, type StoredDataset } from './baseline.js';
 import type { EchoScore } from './echo.js';
 import type { KnownFailing, SentScore } from './sent.js';
 import { HELD_BACK_RULES, type HeldBackRule } from '../src/redaction/restore.js';
-import { percent, prf, type DatasetScore, type ShapeScore, type TypeScore } from './score.js';
+import {
+  interval,
+  percent,
+  prf,
+  type DatasetScore,
+  type ShapeScore,
+  type TypeScore,
+} from './score.js';
 import { PERSONAL_TYPES } from './types.js';
 
 const ratio = (part: number, whole: number): string =>
@@ -33,9 +40,15 @@ const hasData = (row: TypeScore): boolean => row.values > 0 || row.detections > 
 
 /**
  * One row per data type. "Redacted" is the privacy number (any detection
- * type); precision, recall and F1 are for the right type.
+ * type); precision, recall and F1 are for the right type. With `intervals`,
+ * a column after "Redacted" gives its 95% Wilson interval (ADR-064): the
+ * held-out set has so few values per type that the percentage alone
+ * overstates what it shows.
  */
-export function scoreTable(score: StoredDataset): string {
+export function scoreTable(
+  score: StoredDataset,
+  { intervals = false }: { intervals?: boolean } = {},
+): string {
   const rows = PERSONAL_TYPES.filter((type) => hasData(rowOf(score, type))).map((type) => {
     const row = rowOf(score, type);
     const { precision, f1 } = prf(row);
@@ -43,6 +56,7 @@ export function scoreTable(score: StoredDataset): string {
       type,
       String(row.values),
       ratio(row.redacted, row.values),
+      ...(intervals ? [interval(row.redacted, row.values)] : []),
       String(row.partial),
       ratio(row.typed, row.values),
       row.detections === 0 ? '-' : `${row.rightType}/${row.detections} (${fraction(precision)})`,
@@ -55,6 +69,7 @@ export function scoreTable(score: StoredDataset): string {
       'Type',
       'Values',
       'Redacted (any type)',
+      ...(intervals ? ['Redacted, 95% interval'] : []),
       'Partly redacted',
       'Recall (right type)',
       'Precision (right type)',
@@ -282,9 +297,9 @@ export function resultsBlock(input: ReportInput): string {
   const heldOutEcho = input.heldOut?.echo?.all;
   if (input.heldOut) {
     lines.push(
-      `**Held-out adversarial dataset** (drafted with AI assistance in a separate session that did not write the detectors, then reviewed by the author; never run against the detectors before it was committed, and never used for tuning; ${size(input.heldOut)}).`,
+      `**Held-out adversarial dataset** (drafted with AI assistance in a separate session that did not write the detectors, then reviewed by the author; never run against the detectors before it was committed, and never used for tuning; ${size(input.heldOut)}). With so few values per type, read the 95% interval (Wilson score, ADR-064) rather than the percentage: the true share redacted may be anywhere inside it.`,
       '',
-      scoreTable(input.heldOut),
+      scoreTable(input.heldOut, { intervals: true }),
     );
   } else {
     lines.push('**Held-out adversarial dataset:** not measured yet.');

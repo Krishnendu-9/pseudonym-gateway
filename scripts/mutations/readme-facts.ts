@@ -210,4 +210,30 @@ export const MUTATIONS: readonly Mutation[] = [
     find: '      bytes: 2_919_362,',
     replace: '      bytes: 919_362,',
   },
+  // Added 2026-12-24: the held-out interval (ADR-064) and the Presidio line
+  // (ADR-062), each drifting from the counts it is computed from.
+  {
+    id: 'I1',
+    what: "the README's held-out interval is rounded the wrong way at its high end",
+    file: 'README.md',
+    tests: TESTS,
+    find: 'not fully redacted is 5.6% to 20.2%',
+    replace: 'not fully redacted is 5.6% to 20.1%',
+  },
+  {
+    id: 'PR1',
+    what: "the README gives Presidio's best generated-set figure one tenth higher",
+    file: 'README.md',
+    tests: TESTS,
+    find: 'against 64.2% for Presidio',
+    replace: 'against 64.3% for Presidio',
+  },
+  {
+    id: 'PR2',
+    what: 'the stored comparison has three more ai4privacy names for Pseudonym with names on',
+    file: 'eval/presidio-result.json',
+    tests: TESTS,
+    find: '"values": 1005,\n              "redacted": 861,',
+    replace: '"values": 1005,\n              "redacted": 864,',
+  },
 ];

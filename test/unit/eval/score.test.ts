@@ -3,7 +3,15 @@
 
 import { describe, expect, it } from 'vitest';
 import { loadCases } from '../../../eval/render.js';
-import { percent, prf, score, scoreByTag, type Detector } from '../../../eval/score.js';
+import {
+  interval,
+  percent,
+  prf,
+  score,
+  scoreByTag,
+  wilson,
+  type Detector,
+} from '../../../eval/score.js';
 import type { LabelledCase, LabelledMessage, TruthPiece, TruthType } from '../../../eval/types.js';
 
 const range = (start: number, end: number): number[] =>
@@ -316,5 +324,58 @@ describe('percent and prf', () => {
     });
     expect(prf({ ...base, values: 4, typed: 0, detections: 2, rightType: 0 }).f1).toBeUndefined();
     expect(prf({ ...base, values: 4, typed: 0, detections: 0 }).precision).toBeUndefined();
+  });
+});
+
+// ADR-064. Reference values: the 95% Wilson score interval as published
+// for 0/10, 5/10 and 10/10 (0 to 0.2775, 0.2366 to 0.7634, 0.7225 to 1).
+describe('wilson and interval (ADR-064)', () => {
+  it('matches the published reference values', () => {
+    const cases: [number, number, number, number][] = [
+      [0, 10, 0, 0.2775],
+      [5, 10, 0.2366, 0.7634],
+      [10, 10, 0.7225, 1],
+    ];
+    for (const [part, whole, low, high] of cases) {
+      const range = wilson(part, whole)!;
+      expect(range.low).toBeCloseTo(low, 4);
+      expect(range.high).toBeCloseTo(high, 4);
+    }
+  });
+
+  it('stays inside 0..1 and has width at 0/n and n/n, unlike the textbook interval', () => {
+    for (const whole of [1, 2, 3, 7, 22]) {
+      for (const part of [0, whole]) {
+        const { low, high } = wilson(part, whole)!;
+        expect(low).toBeGreaterThanOrEqual(0);
+        expect(high).toBeLessThanOrEqual(1);
+        expect(high - low).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('narrows as the sample grows, for the same share', () => {
+    const width = (part: number, whole: number): number => {
+      const { low, high } = wilson(part, whole)!;
+      return high - low;
+    };
+    expect(width(5, 10)).toBeGreaterThan(width(50, 100));
+    expect(width(50, 100)).toBeGreaterThan(width(500, 1000));
+  });
+
+  it('is undefined for 0/0', () => {
+    expect(wilson(0, 0)).toBeUndefined();
+    expect(interval(0, 0)).toBe('-');
+  });
+
+  it('prints the interval widened outwards: low end cut down, high end rounded up', () => {
+    // 5/10 is 0.23659... to 0.76340...: 23.6 cut down, 76.4 rounded up.
+    expect(interval(5, 10)).toBe('23.6% to 76.4%');
+    // 0/10's high end, 0.27753..., rounds up to 27.8, not to 27.7.
+    expect(interval(0, 10)).toBe('0.0% to 27.8%');
+    // 10/10's high end is 1 less a rounding error, and prints as 100.0.
+    expect(interval(10, 10)).toBe('72.2% to 100.0%');
+    // 7/9 is 0.45258... to 0.93677...
+    expect(interval(7, 9)).toBe('45.2% to 93.7%');
   });
 });

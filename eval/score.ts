@@ -222,6 +222,38 @@ export function percent(part: number, whole: number): string {
   return `${(Math.floor((part * 1000) / whole) / 10).toFixed(1)}%`;
 }
 
+/** z for a two-sided 95% interval. */
+const Z95 = 1.959963984540054;
+
+/**
+ * The 95% Wilson score interval for `part / whole`, as fractions (ADR-064).
+ * Wilson rather than the textbook p ± z·√(p(1−p)/n), which gives a width of
+ * zero at 0/n and n/n and runs outside 0..1 on small samples: the held-out
+ * set has 2 to 22 values per type. Undefined for 0/0.
+ */
+export function wilson(part: number, whole: number): { low: number; high: number } | undefined {
+  if (whole === 0) return undefined;
+  const p = part / whole;
+  const z2 = Z95 * Z95;
+  const denominator = 1 + z2 / whole;
+  const centre = (p + z2 / (2 * whole)) / denominator;
+  const half = (Z95 * Math.sqrt((p * (1 - p)) / whole + z2 / (4 * whole * whole))) / denominator;
+  return { low: Math.max(0, centre - half), high: Math.min(1, centre + half) };
+}
+
+/**
+ * The Wilson interval as text, widened outwards to one decimal: the low end
+ * cut down, the high end rounded up, so the printed interval always
+ * contains the computed one (ADR-064). `-` for 0/0.
+ */
+export function interval(part: number, whole: number): string {
+  const range = wilson(part, whole);
+  if (range === undefined) return '-';
+  const low = (Math.floor(range.low * 1000) / 10).toFixed(1);
+  const high = (Math.ceil(range.high * 1000) / 10).toFixed(1);
+  return `${low}% to ${high}%`;
+}
+
 /** Typed precision, recall and F1 of one row, as fractions (undefined for 0/0). */
 export function prf(row: TypeScore): {
   precision: number | undefined;

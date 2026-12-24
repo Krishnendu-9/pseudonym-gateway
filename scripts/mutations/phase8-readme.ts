@@ -19,11 +19,12 @@ import type { Mutation } from '../mutate.js';
 
 const README_TESTS = ['test/unit/readme-facts.test.ts'];
 
-// The status box as ruled on 2026-10-16 (Phase 8 done), whole, so that S3
-// and S4 can move one sentence out of it.
-const BOX_START = '> **Status: Phase 8 of 8 done (2026-10-16). Not ready for production use:\n';
+// The status box, whole, so that S3 and S4 can move one sentence out of it.
+// As shortened on 2026-12-24 (the final review's PG-6); ruled on
+// 2026-10-16 (Phase 8 done) with a longer list after the two sentences.
+const BOX_START = '> **Status: complete (all eight phases). Not ready for production use:\n';
 const BOX_REST =
-  "> every figure here is measured on synthetic data.** Detection, the\n> gateway, streaming, the evaluation, person names (off by default), a\n> second provider (Gemini's OpenAI-compatible endpoint) and a Docker image\n> are built. CI runs the checks, tests and evaluation, and checks what the\n> image contains and that it serves.";
+  '> every figure here is measured on synthetic data.** Built and checked in\n> CI: detection, the gateway (streamed and not), the evaluation, optional\n> person names, two providers and a Docker image.';
 const GAP_TESTS = ['test/unit/redaction/unsafe-regions.test.ts'];
 
 export const MUTATIONS: readonly Mutation[] = [
@@ -49,7 +50,7 @@ export const MUTATIONS: readonly Mutation[] = [
     file: 'README.md',
     tests: README_TESTS,
     find: `${BOX_START}${BOX_REST}`,
-    replace: `> **Status: Phase 8 of 8 done (2026-10-16). Not ready for production use.**${BOX_REST.slice(BOX_REST.indexOf(' Detection'))}\n\nEvery figure here is measured on synthetic data.`,
+    replace: `> **Status: complete (all eight phases). Not ready for production use.**${BOX_REST.slice(BOX_REST.indexOf(' Built'))}\n\nEvery figure here is measured on synthetic data.`,
   },
   {
     id: 'S4',
@@ -57,7 +58,7 @@ export const MUTATIONS: readonly Mutation[] = [
     file: 'README.md',
     tests: README_TESTS,
     find: `${BOX_START}${BOX_REST}`,
-    replace: `> **Status: Phase 8 of 8 done (2026-10-16). Every figure here is measured\n> on synthetic data.**${BOX_REST.slice(BOX_REST.indexOf(' Detection'))}\n\nNot ready for production use.`,
+    replace: `> **Status: complete (all eight phases). Every figure here is measured\n> on synthetic data.**${BOX_REST.slice(BOX_REST.indexOf(' Built'))}\n\nNot ready for production use.`,
   },
   {
     id: 'C1',

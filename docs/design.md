@@ -33,6 +33,20 @@ the numbers come from measurements anyone can rerun.
 audio and other endpoints (refused, not forwarded); 100% detection;
 storing anything between requests.
 
+**The five decisions that matter most:**
+
+1. Redact the whole history again on every request; the mapping lives
+   for one request only ([ADR-013](decisions.md#adr-013)).
+2. Placeholders, not fake values, and text the user typed in placeholder
+   form kept apart as `LITERAL` ([ADR-002](decisions.md#adr-002)).
+3. A checksum or a nearby keyword before a number counts, a fixed rule
+   for overlaps, and a safety net for long numbers
+   ([ADR-010](decisions.md#adr-010), [ADR-011](decisions.md#adr-011)).
+4. Detect on normalised text, replace in the original through an offset
+   map ([ADR-007](decisions.md#adr-007)).
+5. One restorer for streamed and whole answers, decided from the left,
+   and nothing restored inside URLs ([ADR-018](decisions.md#adr-018)).
+
 ## OpenAI-compatible API
 
 One endpoint, `POST /v1/chat/completions`, streamed or not, in OpenAI's
@@ -149,10 +163,12 @@ with planted values and checks every response, log line and error.
   removes all three, and the chat API's shape makes it possible.
 - **Microsoft Presidio as the detector.** It is good general-purpose PII
   detection, and its defaults are tuned to US and EU data: its India
-  recognizers are off by default. A comparison on three datasets,
-  including one neither project wrote, is planned and pre-registered
-  ([ADR-062](decisions.md#adr-062)); its results will be published as
-  measured.
+  recognizers are off by default. Measured on three datasets
+  ([ADR-062](decisions.md#adr-062), 2026-12-24): Pseudonym redacts more
+  of the India-specific values and over-redacts far less; on a public
+  English dataset neither project wrote, Presidio redacts more (91.3%
+  against 79.5% with names on), mostly dates of birth and account
+  numbers ([results](results.md#compared-with-microsoft-presidio)).
 - **Regular expressions for the unsafe regions.** The first version used
   them, and some model answers made it take quadratic time (bug-log 16):
   a prompt-injected answer could block the gateway for seconds. Streaming
@@ -172,6 +188,12 @@ with planted values and checks every response, log line and error.
 - Prompt injection can still manipulate answers; only the URL path is
   mitigated.
 - Tool calls are refused, which rules out agent workloads for now.
+- Every request pays for detection over the whole history, so a long
+  conversation pays more on every turn. On one laptop, a 16 KiB request
+  took 57 ms at p50 and a 240 KiB one 678 ms
+  ([results](results.md#what-the-gateway-itself-costs-a-request)).
+  Caching the analysis between requests would keep personal data in
+  memory across requests, which the design rules out.
 
 Measured figures: [results](results.md). Every limit in full:
 [threat model](threat-model.md).

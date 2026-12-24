@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fpPer1000, share, type Metrics } from '../../eval/names/measure.js';
+import { interval, percent } from '../../eval/score.js';
 import { loadEnv } from '../../src/config/env.js';
 import { NAMES_TIMEOUT_MS_DEFAULT } from '../../src/config/wiring.js';
 import { CONTEXT_WINDOW } from '../../src/detection/context.js';
@@ -267,6 +268,54 @@ describe('the docs say what the evaluation baseline stored', () => {
     );
     expect(README).toContain(
       `| Person names, not redacted | ${n(names.values - names.redacted)} of ${n(names.values)} | ${n(heldNames.values - heldNames.redacted)} of ${n(heldNames.values)} |`,
+    );
+  });
+
+  // ADR-064: the held-out headline with its 95% Wilson interval, computed
+  // here from the same stored counts.
+  it("the held-out headline's 95% interval", () => {
+    const heldOther = otherThanNames(baseline.heldOut.types);
+    expect(README).toContain(
+      `with ${n(heldOther.values)} values, the 95% interval for the share of them not fully redacted is ${interval(heldOther.notRedacted, heldOther.values)}`,
+    );
+  });
+});
+
+// ADR-062: the README's comparison line, each figure the "All" row of a
+// table in docs/results.md, recomputed from the counts the run stored.
+describe("the README's Presidio line says what the comparison stored", () => {
+  const stored = JSON.parse(raw('eval/presidio-result.json')) as {
+    date: string;
+    results: {
+      name: string;
+      systems: { name: string; types: Record<string, { values: number; redacted: number }> }[];
+    }[];
+  };
+  const systemsOf = (dataset: string) => stored.results.find((r) => r.name === dataset)!.systems;
+  const all = (types: Record<string, { values: number; redacted: number }>): string => {
+    const rows = Object.values(types).filter((t) => t.values > 0);
+    const sum = (key: 'values' | 'redacted'): number => rows.reduce((n, t) => n + t[key], 0);
+    return percent(sum('redacted'), sum('values'));
+  };
+  const named = (dataset: string, system: string): string =>
+    all(systemsOf(dataset).find((s) => s.name === system)!.types);
+  const GENERATED = 'Generated (main cases)';
+  const AI4PRIVACY = 'ai4privacy (English, sampled)';
+
+  it('the date, and the generated set: Pseudonym against Presidio at its best', () => {
+    expect(README).toContain(`**Against Microsoft Presidio** (measured ${stored.date},`);
+    const presidio = systemsOf(GENERATED)
+      .filter((s) => s.name.startsWith('Presidio'))
+      .map((s) => all(s.types))
+      .sort((a, b) => Number.parseFloat(b) - Number.parseFloat(a));
+    expect(README).toContain(
+      `Pseudonym redacts ${named(GENERATED, 'Pseudonym')} of values with names off, against ${presidio[0]} for Presidio's best setup.`,
+    );
+  });
+
+  it('ai4privacy: Presidio by default against Pseudonym with names on', () => {
+    expect(README).toContain(
+      `Presidio redacts more: ${named(AI4PRIVACY, 'Presidio (default), score >= 0')} with its default setup, against ${named(AI4PRIVACY, 'Pseudonym (names on)')} for Pseudonym with names on,`,
     );
   });
 });

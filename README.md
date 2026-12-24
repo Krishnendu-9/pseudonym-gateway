@@ -8,18 +8,13 @@ detects before it reaches an LLM, and restores it in the reply.**
 
 **Try it in your browser:** [krishnendu-9.github.io/pseudonym-gateway](https://krishnendu-9.github.io/pseudonym-gateway/) (runs on your machine, nothing is uploaded).
 
-> **Status: Phase 8 of 8 done (2026-10-16). Not ready for production use:
-> every figure here is measured on synthetic data.** Detection, the
-> gateway, streaming, the evaluation, person names (off by default), a
-> second provider (Gemini's OpenAI-compatible endpoint) and a Docker image
-> are built. CI runs the checks, tests and evaluation, and checks what the
-> image contains and that it serves. Added since (2026-11-30 to
-> 2026-12-19): an optional client token, a drain on shutdown, a per-type
-> policy, opt-in metrics, a local playground, detection in a pool of
-> worker threads and a browser demo. The gateway benchmark was measured
-> on 2026-12-20 (one laptop, Node 22). A comparison with Microsoft
-> Presidio is written, but its measured run has not happened, so no
-> comparison figure is published yet.
+> **Status: complete (all eight phases). Not ready for production use:
+> every figure here is measured on synthetic data.** Built and checked in
+> CI: detection, the gateway (streamed and not), the evaluation, optional
+> person names, two providers and a Docker image.
+
+**Start here:** [the design on one page](docs/design.md), then
+[a request's path through the code](docs/architecture.md).
 
 ---
 
@@ -44,6 +39,11 @@ Your app ◄── Pseudonym ◄── AI answer
 
 _The third command prints a recording ([`attempt-8`](test/fixtures/gemini-7b/attempt-8)); today's code redacts the same message to the same text, byte for byte._
 
+**Person names are not detected unless you set `PSEUDONYM_NAMES=true`.**
+The local name model is slow and takes some ordinary words for names, so
+it is off by default ([Person names](docs/person-names.md)). The example
+below uses the default.
+
 **What the user sends:**
 
 > Hi, I'm Priya Sharma (priya.sharma@example.com). My card 4111 1111 1111 1111
@@ -54,7 +54,7 @@ _The third command prints a recording ([`attempt-8`](test/fixtures/gemini-7b/att
 > Hi, I'm Priya Sharma ([EMAIL_1]). My card [CARD_1] was charged twice. Can you help?
 
 The email address and the card number are replaced. The name is sent as
-written: person names are off by default (below).
+written, because names are off.
 
 **What the user gets back:**
 
@@ -106,6 +106,19 @@ The generated set and the detectors share an author.
 | ---------------------------------------------------- | ----------------------------- | ---------------------- |
 | Personal values other than names, not fully redacted | 45 of 1,530                   | 8 of 73                |
 | Person names, not redacted                           | 153 of 153                    | 45 of 45               |
+
+Read the held-out column as a rough guide: with 73 values, the 95%
+interval for the share of them not fully redacted is 5.6% to 20.2%
+(Wilson score, [ADR-064](docs/decisions.md#adr-064)).
+
+**Against Microsoft Presidio** (measured 2026-12-24,
+[all three tables](docs/results.md#compared-with-microsoft-presidio)): on
+the generated set, Pseudonym redacts 88.2% of values with names off,
+against 64.2% for Presidio's best setup. On ai4privacy, a public English
+dataset neither project wrote, Presidio redacts more: 91.3% with its
+default setup, against 79.5% for Pseudonym with names on, mostly because
+of dates of birth and account numbers. Pseudonym over-redacts far less on
+all three datasets.
 
 Names are off by default because they failed the speed and
 false-positive limits set before measuring; how many they find when
@@ -266,9 +279,10 @@ Pseudonym detects, and provider-side logging or training on them.
   path is mitigated);
 - unsupported content types, if their rejection is bypassed.
 
-By default the gateway authenticates no one: set
-`PSEUDONYM_GATEWAY_TOKEN` to require a bearer token, and put TLS in front
-of it off loopback. Under Gemini's free-tier terms Google uses what it
+Set `PSEUDONYM_GATEWAY_TOKEN` to require a bearer token from every
+client. Without one, the gateway starts only on a loopback address
+(`PSEUDONYM_ALLOW_NO_TOKEN=true` overrides that). Off loopback, put TLS
+in front of it. Under Gemini's free-tier terms Google uses what it
 receives, and human reviewers may read it; Pseudonym narrows that
 exposure, it does not remove it.
 

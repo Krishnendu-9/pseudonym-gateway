@@ -69,6 +69,21 @@ describe('scoreTable', () => {
     expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
   });
 
+  it('with intervals, adds the 95% Wilson interval of "Redacted" after it (ADR-064)', async () => {
+    const lines = scoreTable(SCORE, { intervals: true }).split('\n');
+    expect(lines[0]).toContain(
+      '| Redacted (any type) | Redacted, 95% interval | Partly redacted |',
+    );
+    // AADHAAR 2/3: 20.7% to 93.9%; NUMBER has no values; PERSON 0/9, whose
+    // high end, 0.29914..., rounds up to 30.0.
+    const cells = (line: string): string[] => line.split('|').map((cell) => cell.trim());
+    expect(cells(lines[2]!).slice(3, 5)).toEqual(['2/3 (66.6%)', '20.7% to 93.9%']);
+    expect(cells(lines[3]!).slice(3, 5)).toEqual(['-', '-']);
+    expect(cells(lines[4]!).slice(3, 5)).toEqual(['0/9 (0.0%)', '0.0% to 30.0%']);
+    const markdown = `${scoreTable(SCORE, { intervals: true })}\n`;
+    expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);
+  });
+
   it('a stored dataset older than a type has no row for it, and no crash', () => {
     const older = Object.fromEntries(Object.entries(SCORE.types).filter(([t]) => t !== 'DOB'));
     expect(scoreTable({ ...SCORE, types: older as StoredDataset['types'] })).toBe(
@@ -169,7 +184,10 @@ describe('resultsBlock', () => {
     );
     // What the set is not, and must not be called.
     expect(block).not.toMatch(/hand-written|by hand|someone else/);
-    expect(block).toContain(scoreTable(heldOut));
+    // Its table carries the interval column; the generated set's does not.
+    expect(block).toContain('read the 95% interval (Wilson score, ADR-064)');
+    expect(block).toContain(scoreTable(heldOut, { intervals: true }));
+    expect(block).toContain(scoreTable(SCORE));
     expect(block).not.toContain('not measured yet');
   });
 
@@ -291,7 +309,7 @@ describe('the echo table (ADR-033)', () => {
       generated: { ...input.generated, echo: generated },
       heldOut,
     });
-    expect(block).toContain(`${scoreTable(heldOut)}\n\n**Echo** (ADR-033)`);
+    expect(block).toContain(`${scoreTable(heldOut, { intervals: true })}\n\n**Echo** (ADR-033)`);
     expect(block).toContain(`${echoTable(echoColumns(generated, echo(5)))}\n\n${RESULTS_END}`);
     const markdown = `# Title\n\n${block}\n\nAfter.\n`;
     expect(await format(markdown, { parser: 'markdown' })).toBe(markdown);

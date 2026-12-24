@@ -1,0 +1,2770 @@
+{
+  "date": "2026-12-24",
+  "image": "ghcr.io/data-privacy-stack/presidio-analyzer@sha256:036d2f9b3c274fb36497383acef8f2d5aea528a014801c2c3040fb067990c79c",
+  "ai4privacy": {
+    "sha256": "1a7aac12051b87390a18fe8ece2010cfa8c1631e0b69c46e6ed5a995b374a7f8",
+    "records": 43501,
+    "exclusions": {
+      "unreadable": 0,
+      "span mismatch": 0,
+      "overlap": 0
+    }
+  },
+  "seed": 20261219,
+  "sample": 2000,
+  "thresholds": [0, 0.5],
+  "results": [
+    {
+      "name": "Generated (main cases)",
+      "systems": [
+        {
+          "name": "Pseudonym",
+          "messages": 600,
+          "types": {
+            "AADHAAR": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 160,
+              "rightType": 153,
+              "otherPersonal": 4,
+              "notPersonal": 3
+            },
+            "CARD": {
+              "values": 153,
+              "redacted": 150,
+              "typed": 149,
+              "partial": 0,
+              "missed": 3,
+              "detections": 154,
+              "rightType": 149,
+              "otherPersonal": 4,
+              "notPersonal": 1
+            },
+            "PAN": {
+              "values": 153,
+              "redacted": 142,
+              "typed": 142,
+              "partial": 0,
+              "missed": 11,
+              "detections": 152,
+              "rightType": 142,
+              "otherPersonal": 0,
+              "notPersonal": 10
+            },
+            "PHONE": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 219,
+              "rightType": 153,
+              "otherPersonal": 20,
+              "notPersonal": 46
+            },
+            "EMAIL": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 153,
+              "rightType": 153,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 153,
+              "redacted": 135,
+              "typed": 112,
+              "partial": 0,
+              "missed": 18,
+              "detections": 178,
+              "rightType": 112,
+              "otherPersonal": 0,
+              "notPersonal": 66
+            },
+            "IFSC": {
+              "values": 153,
+              "redacted": 152,
+              "typed": 152,
+              "partial": 0,
+              "missed": 1,
+              "detections": 155,
+              "rightType": 152,
+              "otherPersonal": 0,
+              "notPersonal": 3
+            },
+            "UPI": {
+              "values": 153,
+              "redacted": 147,
+              "typed": 147,
+              "partial": 0,
+              "missed": 6,
+              "detections": 147,
+              "rightType": 147,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 149,
+              "partial": 0,
+              "missed": 0,
+              "detections": 202,
+              "rightType": 149,
+              "otherPersonal": 0,
+              "notPersonal": 53
+            },
+            "SECRET": {
+              "values": 153,
+              "redacted": 147,
+              "typed": 147,
+              "partial": 0,
+              "missed": 6,
+              "detections": 147,
+              "rightType": 147,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 153,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 153,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 182
+        },
+        {
+          "name": "Pseudonym (names on)",
+          "messages": 600,
+          "types": {
+            "AADHAAR": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 160,
+              "rightType": 153,
+              "otherPersonal": 4,
+              "notPersonal": 3
+            },
+            "CARD": {
+              "values": 153,
+              "redacted": 150,
+              "typed": 149,
+              "partial": 0,
+              "missed": 3,
+              "detections": 154,
+              "rightType": 149,
+              "otherPersonal": 4,
+              "notPersonal": 1
+            },
+            "PAN": {
+              "values": 153,
+              "redacted": 142,
+              "typed": 142,
+              "partial": 0,
+              "missed": 11,
+              "detections": 152,
+              "rightType": 142,
+              "otherPersonal": 0,
+              "notPersonal": 10
+            },
+            "PHONE": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 219,
+              "rightType": 153,
+              "otherPersonal": 20,
+              "notPersonal": 46
+            },
+            "EMAIL": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 153,
+              "rightType": 153,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 153,
+              "redacted": 135,
+              "typed": 112,
+              "partial": 0,
+              "missed": 18,
+              "detections": 178,
+              "rightType": 112,
+              "otherPersonal": 0,
+              "notPersonal": 66
+            },
+            "IFSC": {
+              "values": 153,
+              "redacted": 152,
+              "typed": 151,
+              "partial": 0,
+              "missed": 1,
+              "detections": 154,
+              "rightType": 151,
+              "otherPersonal": 0,
+              "notPersonal": 3
+            },
+            "UPI": {
+              "values": 153,
+              "redacted": 147,
+              "typed": 147,
+              "partial": 0,
+              "missed": 6,
+              "detections": 147,
+              "rightType": 147,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 149,
+              "partial": 0,
+              "missed": 0,
+              "detections": 202,
+              "rightType": 149,
+              "otherPersonal": 0,
+              "notPersonal": 53
+            },
+            "SECRET": {
+              "values": 153,
+              "redacted": 147,
+              "typed": 147,
+              "partial": 0,
+              "missed": 6,
+              "detections": 147,
+              "rightType": 147,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 153,
+              "redacted": 145,
+              "typed": 145,
+              "partial": 5,
+              "missed": 3,
+              "detections": 237,
+              "rightType": 150,
+              "otherPersonal": 1,
+              "notPersonal": 86
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 268
+        },
+        {
+          "name": "Presidio (default), score >= 0",
+          "messages": 600,
+          "types": {
+            "AADHAAR": {
+              "values": 153,
+              "redacted": 77,
+              "typed": 0,
+              "partial": 19,
+              "missed": 57,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 153,
+              "redacted": 128,
+              "typed": 113,
+              "partial": 3,
+              "missed": 22,
+              "detections": 114,
+              "rightType": 113,
+              "otherPersonal": 0,
+              "notPersonal": 1
+            },
+            "PAN": {
+              "values": 153,
+              "redacted": 8,
+              "typed": 0,
+              "partial": 10,
+              "missed": 135,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 153,
+              "redacted": 149,
+              "typed": 149,
+              "partial": 0,
+              "missed": 4,
+              "detections": 303,
+              "rightType": 149,
+              "otherPersonal": 84,
+              "notPersonal": 70
+            },
+            "EMAIL": {
+              "values": 153,
+              "redacted": 101,
+              "typed": 91,
+              "partial": 6,
+              "missed": 46,
+              "detections": 91,
+              "rightType": 91,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 153,
+              "redacted": 129,
+              "typed": 0,
+              "partial": 2,
+              "missed": 22,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 153,
+              "redacted": 10,
+              "typed": 0,
+              "partial": 6,
+              "missed": 137,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 153,
+              "redacted": 5,
+              "typed": 0,
+              "partial": 56,
+              "missed": 92,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 284,
+              "rightType": 153,
+              "otherPersonal": 0,
+              "notPersonal": 131
+            },
+            "SECRET": {
+              "values": 153,
+              "redacted": 8,
+              "typed": 0,
+              "partial": 16,
+              "missed": 129,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 153,
+              "redacted": 126,
+              "typed": 126,
+              "partial": 5,
+              "missed": 22,
+              "detections": 634,
+              "rightType": 131,
+              "otherPersonal": 52,
+              "notPersonal": 451
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 1222
+        },
+        {
+          "name": "Presidio (default), score >= 0.5",
+          "messages": 600,
+          "types": {
+            "AADHAAR": {
+              "values": 153,
+              "redacted": 37,
+              "typed": 0,
+              "partial": 18,
+              "missed": 98,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 153,
+              "redacted": 118,
+              "typed": 113,
+              "partial": 6,
+              "missed": 29,
+              "detections": 114,
+              "rightType": 113,
+              "otherPersonal": 0,
+              "notPersonal": 1
+            },
+            "PAN": {
+              "values": 153,
+              "redacted": 8,
+              "typed": 0,
+              "partial": 6,
+              "missed": 139,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 153,
+              "redacted": 90,
+              "typed": 58,
+              "partial": 2,
+              "missed": 61,
+              "detections": 79,
+              "rightType": 58,
+              "otherPersonal": 15,
+              "notPersonal": 6
+            },
+            "EMAIL": {
+              "values": 153,
+              "redacted": 101,
+              "typed": 91,
+              "partial": 6,
+              "missed": 46,
+              "detections": 91,
+              "rightType": 91,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 153,
+              "redacted": 37,
+              "typed": 0,
+              "partial": 2,
+              "missed": 114,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 153,
+              "redacted": 10,
+              "typed": 0,
+              "partial": 6,
+              "missed": 137,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 153,
+              "redacted": 5,
+              "typed": 0,
+              "partial": 24,
+              "missed": 124,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 284,
+              "rightType": 153,
+              "otherPersonal": 0,
+              "notPersonal": 131
+            },
+            "SECRET": {
+              "values": 153,
+              "redacted": 8,
+              "typed": 0,
+              "partial": 8,
+              "missed": 137,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 153,
+              "redacted": 126,
+              "typed": 126,
+              "partial": 5,
+              "missed": 22,
+              "detections": 634,
+              "rightType": 131,
+              "otherPersonal": 52,
+              "notPersonal": 451
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 946
+        },
+        {
+          "name": "Presidio (India on), score >= 0",
+          "messages": 600,
+          "types": {
+            "AADHAAR": {
+              "values": 153,
+              "redacted": 140,
+              "typed": 135,
+              "partial": 2,
+              "missed": 11,
+              "detections": 150,
+              "rightType": 135,
+              "otherPersonal": 12,
+              "notPersonal": 3
+            },
+            "CARD": {
+              "values": 153,
+              "redacted": 128,
+              "typed": 113,
+              "partial": 6,
+              "missed": 19,
+              "detections": 114,
+              "rightType": 113,
+              "otherPersonal": 0,
+              "notPersonal": 1
+            },
+            "PAN": {
+              "values": 153,
+              "redacted": 128,
+              "typed": 128,
+              "partial": 7,
+              "missed": 18,
+              "detections": 419,
+              "rightType": 128,
+              "otherPersonal": 227,
+              "notPersonal": 64
+            },
+            "PHONE": {
+              "values": 153,
+              "redacted": 149,
+              "typed": 149,
+              "partial": 0,
+              "missed": 4,
+              "detections": 303,
+              "rightType": 149,
+              "otherPersonal": 84,
+              "notPersonal": 70
+            },
+            "EMAIL": {
+              "values": 153,
+              "redacted": 101,
+              "typed": 91,
+              "partial": 15,
+              "missed": 37,
+              "detections": 91,
+              "rightType": 91,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 153,
+              "redacted": 129,
+              "typed": 0,
+              "partial": 12,
+              "missed": 12,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 153,
+              "redacted": 10,
+              "typed": 0,
+              "partial": 6,
+              "missed": 137,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 153,
+              "redacted": 9,
+              "typed": 0,
+              "partial": 76,
+              "missed": 68,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 284,
+              "rightType": 153,
+              "otherPersonal": 0,
+              "notPersonal": 131
+            },
+            "SECRET": {
+              "values": 153,
+              "redacted": 8,
+              "typed": 0,
+              "partial": 25,
+              "missed": 120,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 153,
+              "redacted": 126,
+              "typed": 126,
+              "partial": 5,
+              "missed": 22,
+              "detections": 634,
+              "rightType": 131,
+              "otherPersonal": 52,
+              "notPersonal": 451
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 1289
+        },
+        {
+          "name": "Presidio (India on), score >= 0.5",
+          "messages": 600,
+          "types": {
+            "AADHAAR": {
+              "values": 153,
+              "redacted": 140,
+              "typed": 135,
+              "partial": 1,
+              "missed": 12,
+              "detections": 150,
+              "rightType": 135,
+              "otherPersonal": 12,
+              "notPersonal": 3
+            },
+            "CARD": {
+              "values": 153,
+              "redacted": 118,
+              "typed": 113,
+              "partial": 7,
+              "missed": 28,
+              "detections": 114,
+              "rightType": 113,
+              "otherPersonal": 0,
+              "notPersonal": 1
+            },
+            "PAN": {
+              "values": 153,
+              "redacted": 124,
+              "typed": 124,
+              "partial": 3,
+              "missed": 26,
+              "detections": 133,
+              "rightType": 124,
+              "otherPersonal": 0,
+              "notPersonal": 9
+            },
+            "PHONE": {
+              "values": 153,
+              "redacted": 90,
+              "typed": 58,
+              "partial": 2,
+              "missed": 61,
+              "detections": 79,
+              "rightType": 58,
+              "otherPersonal": 15,
+              "notPersonal": 6
+            },
+            "EMAIL": {
+              "values": 153,
+              "redacted": 101,
+              "typed": 91,
+              "partial": 6,
+              "missed": 46,
+              "detections": 91,
+              "rightType": 91,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 153,
+              "redacted": 37,
+              "typed": 0,
+              "partial": 2,
+              "missed": 114,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 153,
+              "redacted": 10,
+              "typed": 0,
+              "partial": 6,
+              "missed": 137,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 153,
+              "redacted": 5,
+              "typed": 0,
+              "partial": 24,
+              "missed": 124,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 153,
+              "redacted": 153,
+              "typed": 153,
+              "partial": 0,
+              "missed": 0,
+              "detections": 284,
+              "rightType": 153,
+              "otherPersonal": 0,
+              "notPersonal": 131
+            },
+            "SECRET": {
+              "values": 153,
+              "redacted": 8,
+              "typed": 0,
+              "partial": 8,
+              "missed": 137,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 153,
+              "redacted": 126,
+              "typed": 126,
+              "partial": 5,
+              "missed": 22,
+              "detections": 634,
+              "rightType": 131,
+              "otherPersonal": 52,
+              "notPersonal": 451
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 958
+        }
+      ]
+    },
+    {
+      "name": "Held-out",
+      "systems": [
+        {
+          "name": "Pseudonym",
+          "messages": 80,
+          "types": {
+            "AADHAAR": {
+              "values": 9,
+              "redacted": 8,
+              "typed": 7,
+              "partial": 0,
+              "missed": 1,
+              "detections": 7,
+              "rightType": 7,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 7,
+              "redacted": 4,
+              "typed": 4,
+              "partial": 0,
+              "missed": 3,
+              "detections": 4,
+              "rightType": 4,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 8,
+              "redacted": 7,
+              "typed": 7,
+              "partial": 0,
+              "missed": 1,
+              "detections": 7,
+              "rightType": 7,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 22,
+              "redacted": 21,
+              "typed": 21,
+              "partial": 0,
+              "missed": 1,
+              "detections": 22,
+              "rightType": 21,
+              "otherPersonal": 0,
+              "notPersonal": 1
+            },
+            "EMAIL": {
+              "values": 8,
+              "redacted": 7,
+              "typed": 7,
+              "partial": 0,
+              "missed": 1,
+              "detections": 7,
+              "rightType": 7,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 6,
+              "redacted": 5,
+              "typed": 3,
+              "partial": 0,
+              "missed": 1,
+              "detections": 8,
+              "rightType": 3,
+              "otherPersonal": 1,
+              "notPersonal": 4
+            },
+            "IFSC": {
+              "values": 3,
+              "redacted": 3,
+              "typed": 3,
+              "partial": 0,
+              "missed": 0,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 3,
+              "redacted": 3,
+              "typed": 3,
+              "partial": 0,
+              "missed": 0,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 2,
+              "redacted": 2,
+              "typed": 2,
+              "partial": 0,
+              "missed": 0,
+              "detections": 4,
+              "rightType": 2,
+              "otherPersonal": 0,
+              "notPersonal": 2
+            },
+            "SECRET": {
+              "values": 5,
+              "redacted": 5,
+              "typed": 5,
+              "partial": 0,
+              "missed": 0,
+              "detections": 5,
+              "rightType": 5,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 45,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 45,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 1,
+              "rightType": 0,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 1,
+              "rightType": 0,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 1,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 1
+            }
+          },
+          "overRedactions": 8
+        },
+        {
+          "name": "Presidio (default), score >= 0",
+          "messages": 80,
+          "types": {
+            "AADHAAR": {
+              "values": 9,
+              "redacted": 5,
+              "typed": 0,
+              "partial": 0,
+              "missed": 4,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 7,
+              "redacted": 3,
+              "typed": 3,
+              "partial": 2,
+              "missed": 2,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 8,
+              "redacted": 1,
+              "typed": 0,
+              "partial": 0,
+              "missed": 7,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 22,
+              "redacted": 21,
+              "typed": 21,
+              "partial": 0,
+              "missed": 1,
+              "detections": 24,
+              "rightType": 21,
+              "otherPersonal": 2,
+              "notPersonal": 1
+            },
+            "EMAIL": {
+              "values": 8,
+              "redacted": 6,
+              "typed": 6,
+              "partial": 0,
+              "missed": 2,
+              "detections": 6,
+              "rightType": 6,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 6,
+              "redacted": 4,
+              "typed": 0,
+              "partial": 0,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 3,
+              "redacted": 1,
+              "typed": 0,
+              "partial": 0,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 3,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 1,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 2,
+              "redacted": 2,
+              "typed": 2,
+              "partial": 0,
+              "missed": 0,
+              "detections": 5,
+              "rightType": 2,
+              "otherPersonal": 0,
+              "notPersonal": 3
+            },
+            "SECRET": {
+              "values": 5,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 5,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 45,
+              "redacted": 37,
+              "typed": 36,
+              "partial": 2,
+              "missed": 6,
+              "detections": 49,
+              "rightType": 37,
+              "otherPersonal": 2,
+              "notPersonal": 10
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 41
+        },
+        {
+          "name": "Presidio (default), score >= 0.5",
+          "messages": 80,
+          "types": {
+            "AADHAAR": {
+              "values": 9,
+              "redacted": 4,
+              "typed": 0,
+              "partial": 0,
+              "missed": 5,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 7,
+              "redacted": 3,
+              "typed": 3,
+              "partial": 1,
+              "missed": 3,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 8,
+              "redacted": 1,
+              "typed": 0,
+              "partial": 0,
+              "missed": 7,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 22,
+              "redacted": 15,
+              "typed": 13,
+              "partial": 0,
+              "missed": 7,
+              "detections": 13,
+              "rightType": 13,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 8,
+              "redacted": 6,
+              "typed": 6,
+              "partial": 0,
+              "missed": 2,
+              "detections": 6,
+              "rightType": 6,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 6,
+              "redacted": 2,
+              "typed": 0,
+              "partial": 0,
+              "missed": 4,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 3,
+              "redacted": 1,
+              "typed": 0,
+              "partial": 0,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 3,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 3,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 2,
+              "redacted": 2,
+              "typed": 2,
+              "partial": 0,
+              "missed": 0,
+              "detections": 5,
+              "rightType": 2,
+              "otherPersonal": 0,
+              "notPersonal": 3
+            },
+            "SECRET": {
+              "values": 5,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 5,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 45,
+              "redacted": 37,
+              "typed": 36,
+              "partial": 2,
+              "missed": 6,
+              "detections": 49,
+              "rightType": 37,
+              "otherPersonal": 2,
+              "notPersonal": 10
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 29
+        },
+        {
+          "name": "Presidio (India on), score >= 0",
+          "messages": 80,
+          "types": {
+            "AADHAAR": {
+              "values": 9,
+              "redacted": 5,
+              "typed": 3,
+              "partial": 0,
+              "missed": 4,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 7,
+              "redacted": 3,
+              "typed": 3,
+              "partial": 2,
+              "missed": 2,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 8,
+              "redacted": 7,
+              "typed": 7,
+              "partial": 0,
+              "missed": 1,
+              "detections": 23,
+              "rightType": 7,
+              "otherPersonal": 12,
+              "notPersonal": 4
+            },
+            "PHONE": {
+              "values": 22,
+              "redacted": 21,
+              "typed": 21,
+              "partial": 0,
+              "missed": 1,
+              "detections": 24,
+              "rightType": 21,
+              "otherPersonal": 2,
+              "notPersonal": 1
+            },
+            "EMAIL": {
+              "values": 8,
+              "redacted": 6,
+              "typed": 6,
+              "partial": 0,
+              "missed": 2,
+              "detections": 6,
+              "rightType": 6,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 6,
+              "redacted": 5,
+              "typed": 0,
+              "partial": 0,
+              "missed": 1,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 3,
+              "redacted": 1,
+              "typed": 0,
+              "partial": 0,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 3,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 1,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 2,
+              "redacted": 2,
+              "typed": 2,
+              "partial": 0,
+              "missed": 0,
+              "detections": 5,
+              "rightType": 2,
+              "otherPersonal": 0,
+              "notPersonal": 3
+            },
+            "SECRET": {
+              "values": 5,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 5,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 45,
+              "redacted": 37,
+              "typed": 36,
+              "partial": 2,
+              "missed": 6,
+              "detections": 49,
+              "rightType": 37,
+              "otherPersonal": 2,
+              "notPersonal": 10
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 1,
+              "rightType": 0,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 1,
+              "rightType": 0,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 45
+        },
+        {
+          "name": "Presidio (India on), score >= 0.5",
+          "messages": 80,
+          "types": {
+            "AADHAAR": {
+              "values": 9,
+              "redacted": 5,
+              "typed": 3,
+              "partial": 0,
+              "missed": 4,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 7,
+              "redacted": 3,
+              "typed": 3,
+              "partial": 1,
+              "missed": 3,
+              "detections": 3,
+              "rightType": 3,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 8,
+              "redacted": 6,
+              "typed": 6,
+              "partial": 0,
+              "missed": 2,
+              "detections": 6,
+              "rightType": 6,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 22,
+              "redacted": 15,
+              "typed": 13,
+              "partial": 0,
+              "missed": 7,
+              "detections": 13,
+              "rightType": 13,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 8,
+              "redacted": 6,
+              "typed": 6,
+              "partial": 0,
+              "missed": 2,
+              "detections": 6,
+              "rightType": 6,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 6,
+              "redacted": 3,
+              "typed": 0,
+              "partial": 0,
+              "missed": 3,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 3,
+              "redacted": 1,
+              "typed": 0,
+              "partial": 0,
+              "missed": 2,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 3,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 3,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 2,
+              "redacted": 2,
+              "typed": 2,
+              "partial": 0,
+              "missed": 0,
+              "detections": 5,
+              "rightType": 2,
+              "otherPersonal": 0,
+              "notPersonal": 3
+            },
+            "SECRET": {
+              "values": 5,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 5,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 45,
+              "redacted": 37,
+              "typed": 36,
+              "partial": 2,
+              "missed": 6,
+              "detections": 49,
+              "rightType": 37,
+              "otherPersonal": 2,
+              "notPersonal": 10
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 1,
+              "rightType": 0,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 29
+        }
+      ]
+    },
+    {
+      "name": "ai4privacy (English, sampled)",
+      "systems": [
+        {
+          "name": "Pseudonym",
+          "messages": 2000,
+          "types": {
+            "AADHAAR": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 100,
+              "redacted": 100,
+              "typed": 62,
+              "partial": 0,
+              "missed": 0,
+              "detections": 62,
+              "rightType": 62,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 105,
+              "redacted": 82,
+              "typed": 63,
+              "partial": 2,
+              "missed": 21,
+              "detections": 71,
+              "rightType": 63,
+              "otherPersonal": 8,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 210,
+              "redacted": 210,
+              "typed": 210,
+              "partial": 0,
+              "missed": 0,
+              "detections": 210,
+              "rightType": 210,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 313,
+              "redacted": 156,
+              "typed": 150,
+              "partial": 0,
+              "missed": 157,
+              "detections": 209,
+              "rightType": 150,
+              "otherPersonal": 59,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 303,
+              "redacted": 281,
+              "typed": 278,
+              "partial": 0,
+              "missed": 22,
+              "detections": 279,
+              "rightType": 278,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "SECRET": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 1005,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 1005,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 97,
+              "redacted": 7,
+              "typed": 7,
+              "partial": 0,
+              "missed": 90,
+              "detections": 7,
+              "rightType": 7,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 0
+        },
+        {
+          "name": "Pseudonym (names on)",
+          "messages": 2000,
+          "types": {
+            "AADHAAR": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 100,
+              "redacted": 100,
+              "typed": 62,
+              "partial": 0,
+              "missed": 0,
+              "detections": 62,
+              "rightType": 62,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 105,
+              "redacted": 82,
+              "typed": 63,
+              "partial": 2,
+              "missed": 21,
+              "detections": 71,
+              "rightType": 63,
+              "otherPersonal": 8,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 210,
+              "redacted": 210,
+              "typed": 210,
+              "partial": 0,
+              "missed": 0,
+              "detections": 210,
+              "rightType": 210,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 313,
+              "redacted": 156,
+              "typed": 150,
+              "partial": 0,
+              "missed": 157,
+              "detections": 209,
+              "rightType": 150,
+              "otherPersonal": 59,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 303,
+              "redacted": 281,
+              "typed": 278,
+              "partial": 0,
+              "missed": 22,
+              "detections": 279,
+              "rightType": 278,
+              "otherPersonal": 1,
+              "notPersonal": 0
+            },
+            "SECRET": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 1005,
+              "redacted": 861,
+              "typed": 858,
+              "partial": 1,
+              "missed": 143,
+              "detections": 747,
+              "rightType": 711,
+              "otherPersonal": 0,
+              "notPersonal": 36
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 97,
+              "redacted": 7,
+              "typed": 7,
+              "partial": 0,
+              "missed": 90,
+              "detections": 7,
+              "rightType": 7,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 36
+        },
+        {
+          "name": "Presidio (default), score >= 0",
+          "messages": 2000,
+          "types": {
+            "AADHAAR": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 100,
+              "redacted": 100,
+              "typed": 4,
+              "partial": 0,
+              "missed": 0,
+              "detections": 4,
+              "rightType": 4,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 105,
+              "redacted": 71,
+              "typed": 66,
+              "partial": 7,
+              "missed": 27,
+              "detections": 142,
+              "rightType": 70,
+              "otherPersonal": 72,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 210,
+              "redacted": 210,
+              "typed": 210,
+              "partial": 0,
+              "missed": 0,
+              "detections": 210,
+              "rightType": 210,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 313,
+              "redacted": 286,
+              "typed": 0,
+              "partial": 0,
+              "missed": 27,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 303,
+              "redacted": 302,
+              "typed": 302,
+              "partial": 1,
+              "missed": 0,
+              "detections": 302,
+              "rightType": 302,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "SECRET": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 1005,
+              "redacted": 885,
+              "typed": 846,
+              "partial": 0,
+              "missed": 120,
+              "detections": 745,
+              "rightType": 701,
+              "otherPersonal": 26,
+              "notPersonal": 18
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 97,
+              "redacted": 95,
+              "typed": 0,
+              "partial": 1,
+              "missed": 1,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 211
+        },
+        {
+          "name": "Presidio (default), score >= 0.5",
+          "messages": 2000,
+          "types": {
+            "AADHAAR": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 100,
+              "redacted": 30,
+              "typed": 4,
+              "partial": 0,
+              "missed": 70,
+              "detections": 4,
+              "rightType": 4,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 105,
+              "redacted": 34,
+              "typed": 8,
+              "partial": 9,
+              "missed": 62,
+              "detections": 15,
+              "rightType": 9,
+              "otherPersonal": 6,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 210,
+              "redacted": 210,
+              "typed": 210,
+              "partial": 0,
+              "missed": 0,
+              "detections": 210,
+              "rightType": 210,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 313,
+              "redacted": 174,
+              "typed": 0,
+              "partial": 0,
+              "missed": 139,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 303,
+              "redacted": 302,
+              "typed": 302,
+              "partial": 0,
+              "missed": 1,
+              "detections": 302,
+              "rightType": 302,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "SECRET": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 1005,
+              "redacted": 885,
+              "typed": 846,
+              "partial": 0,
+              "missed": 120,
+              "detections": 745,
+              "rightType": 701,
+              "otherPersonal": 26,
+              "notPersonal": 18
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 97,
+              "redacted": 81,
+              "typed": 0,
+              "partial": 1,
+              "missed": 15,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 209
+        },
+        {
+          "name": "Presidio (India on), score >= 0",
+          "messages": 2000,
+          "types": {
+            "AADHAAR": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 100,
+              "redacted": 100,
+              "typed": 4,
+              "partial": 0,
+              "missed": 0,
+              "detections": 4,
+              "rightType": 4,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 482,
+              "rightType": 0,
+              "otherPersonal": 19,
+              "notPersonal": 463
+            },
+            "PHONE": {
+              "values": 105,
+              "redacted": 71,
+              "typed": 66,
+              "partial": 9,
+              "missed": 25,
+              "detections": 142,
+              "rightType": 70,
+              "otherPersonal": 72,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 210,
+              "redacted": 210,
+              "typed": 210,
+              "partial": 0,
+              "missed": 0,
+              "detections": 210,
+              "rightType": 210,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 313,
+              "redacted": 286,
+              "typed": 0,
+              "partial": 0,
+              "missed": 27,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 303,
+              "redacted": 302,
+              "typed": 302,
+              "partial": 1,
+              "missed": 0,
+              "detections": 302,
+              "rightType": 302,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "SECRET": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 1005,
+              "redacted": 886,
+              "typed": 846,
+              "partial": 0,
+              "missed": 119,
+              "detections": 745,
+              "rightType": 701,
+              "otherPersonal": 26,
+              "notPersonal": 18
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 97,
+              "redacted": 95,
+              "typed": 0,
+              "partial": 1,
+              "missed": 1,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 674
+        },
+        {
+          "name": "Presidio (India on), score >= 0.5",
+          "messages": 2000,
+          "types": {
+            "AADHAAR": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "CARD": {
+              "values": 100,
+              "redacted": 30,
+              "typed": 4,
+              "partial": 0,
+              "missed": 70,
+              "detections": 4,
+              "rightType": 4,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PAN": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PHONE": {
+              "values": 105,
+              "redacted": 34,
+              "typed": 8,
+              "partial": 9,
+              "missed": 62,
+              "detections": 15,
+              "rightType": 9,
+              "otherPersonal": 6,
+              "notPersonal": 0
+            },
+            "EMAIL": {
+              "values": 210,
+              "redacted": 210,
+              "typed": 210,
+              "partial": 0,
+              "missed": 0,
+              "detections": 210,
+              "rightType": 210,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "NUMBER": {
+              "values": 313,
+              "redacted": 174,
+              "typed": 0,
+              "partial": 0,
+              "missed": 139,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IFSC": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "UPI": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "IP": {
+              "values": 303,
+              "redacted": 302,
+              "typed": 302,
+              "partial": 0,
+              "missed": 1,
+              "detections": 302,
+              "rightType": 302,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "SECRET": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "PERSON": {
+              "values": 1005,
+              "redacted": 885,
+              "typed": 846,
+              "partial": 0,
+              "missed": 120,
+              "detections": 745,
+              "rightType": 701,
+              "otherPersonal": 26,
+              "notPersonal": 18
+            },
+            "PASSPORT": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "VOTER": {
+              "values": 0,
+              "redacted": 0,
+              "typed": 0,
+              "partial": 0,
+              "missed": 0,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            },
+            "DOB": {
+              "values": 97,
+              "redacted": 81,
+              "typed": 0,
+              "partial": 1,
+              "missed": 15,
+              "detections": 0,
+              "rightType": 0,
+              "otherPersonal": 0,
+              "notPersonal": 0
+            }
+          },
+          "overRedactions": 209
+        }
+      ]
+    }
+  ]
+}
