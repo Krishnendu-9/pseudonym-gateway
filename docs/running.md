@@ -282,6 +282,62 @@ Not covered by CI:
   name is redacted, not that spans match a baseline (the Names workflow
   does that).
 
+## GitHub's own security checks
+
+Besides the workflows in `.github/workflows/`, the repository uses
+GitHub's built-in security features. They are switched on in the
+repository's settings, not by a file, so this section is where they are
+written down. State checked on 2026-12-24.
+
+**Every automated check at a glance:**
+
+| Check                                                     | Runs                                    | What it is for                                                                                                               |
+| --------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| CI (`ci.yml`)                                             | every push and pull request             | Proves the code works: typecheck, lint, format, tests with 100% coverage, the evaluation, the Docker image check (above)     |
+| Audit (`audit.yml`)                                       | every push and pull request, and weekly | Known vulnerabilities in the dependencies, by `npm audit` (above)                                                            |
+| Pages (`pages.yml`)                                       | every push to `main`                    | Builds and publishes the [browser demo](https://krishnendu-9.github.io/pseudonym-gateway/) ([ADR-063](decisions.md#adr-063)) |
+| Names (`names.yml`)                                       | by hand only                            | Measures person-name detection against its recorded baseline; needs the model files ([ADR-036](decisions.md#adr-036))        |
+| **Code scanning (CodeQL)**                                | run by GitHub (settings)                | Reads the code itself for known vulnerability patterns ([ADR-065](decisions.md#adr-065))                                     |
+| **Dependabot alerts and security updates**                | run by GitHub (settings)                | Warns when a dependency has a published vulnerability, and opens a pull request with the fixed version                       |
+| **Secret scanning**                                       | every push, by GitHub (settings)        | Warns if a key or token is ever pushed                                                                                       |
+| **Private vulnerability reporting** and a security policy | on demand                               | Lets anyone report a problem privately ([SECURITY.md](../SECURITY.md))                                                       |
+
+**Why these, when the tests already prove the promise.** The tests check
+what the project claims: that detected values never leave, that errors
+never carry them, and that the tests can fail. The GitHub features check
+what the tests cannot: a vulnerability published tomorrow in a
+dependency (Dependabot, and `npm audit` weekly), a key committed by
+mistake (secret scanning, with the repo-hygiene test as a second check
+before anything is pushed), and a known-dangerous pattern in code that
+the tests happen not to exercise (CodeQL). Each finds a different kind
+of mistake.
+
+**Code scanning (CodeQL).** Switched on 2026-12-24 with GitHub's default
+setup: GitHub runs and configures it, there is no workflow file, and its
+runs show in the Actions tab as "CodeQL". Its first scan raised two
+alerts. One was real: the test that the demo page loads only its own
+script read tag names in lower case only, so a `<SCRIPT …>` tag would
+have passed it ([bug-log 88](bug-log.md)). The other was not a leak: a
+script printed the provider's base URL, read from an object that also
+holds the API key; the script now works out the URL without that
+object, with the same result. Both are closed. Later alerts follow the
+rule in ADR-065: read first; a real one is a bug with a bug-log entry,
+a fix and a test; a false positive is dismissed on GitHub with its
+reason written down.
+
+**Dependabot.** Alerts and security updates are on. On 2026-12-24 it
+showed 0 open alerts and 27 closed, each closed as "Fixed" by a
+dependency update. Its pull requests run CI and the audit like any
+other change.
+There is no `dependabot.yml`, so it opens pull requests for security
+fixes, not for every new version: version bumps are chosen by hand and
+recorded when they matter ([ADR-060](decisions.md#adr-060) is one).
+
+**Secret scanning.** On; no secret has ever been found (0 open, 0
+closed, 2026-12-24). Every API key in this project lives in a
+gitignored `.env`, and `test/unit/repo-hygiene.test.ts` fails the build
+on anything credential-shaped in a committed file.
+
 ## Unsupported input
 
 Pseudonym handles text chat messages (system, user and assistant roles),

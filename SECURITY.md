@@ -40,6 +40,23 @@ hold, is welcome. Examples:
   instead of rejected;
 - a request within the body limit that crashes or hangs the gateway.
 
+## How the repository checks itself
+
+- **On every push and pull request:** the CI workflow runs the tests,
+  including the no-leak and canary tests, at 100% coverage, the
+  evaluation, and a check of the built Docker image; the audit workflow
+  runs `npm audit`, which also runs weekly.
+- **Code scanning:** GitHub's CodeQL reads the code for known
+  vulnerability patterns (default setup, since 2026-12-24,
+  [ADR-065](docs/decisions.md#adr-065)).
+- **Dependencies:** Dependabot alerts and security updates are on.
+- **Secrets:** GitHub's secret scanning is on, and a repository test
+  fails on anything credential-shaped in a committed file.
+
+On 2026-12-24 the workflows were green and no alert was open. What each one is for,
+and what the first CodeQL scan found:
+[running.md](docs/running.md#githubs-own-security-checks).
+
 ## Reporting
 
 - **In public:** open a [GitHub issue](https://github.com/Krishnendu-9/pseudonym-gateway/issues).

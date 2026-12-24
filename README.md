@@ -46,20 +46,20 @@ below uses the default.
 
 **What the user sends:**
 
-> Hi, I'm Priya Sharma (priya.sharma@example.com). My card 4111 1111 1111 1111
+> Hi, I'm Krishnendu Ghosh (krishnendu@example.com). My card 4111 1111 1111 1111
 > was charged twice. Can you help?
 
 **What the AI provider receives, out of the box:**
 
-> Hi, I'm Priya Sharma ([EMAIL_1]). My card [CARD_1] was charged twice. Can you help?
+> Hi, I'm Krishnendu Ghosh ([EMAIL_1]). My card [CARD_1] was charged twice. Can you help?
 
 The email address and the card number are replaced. The name is sent as
 written, because names are off.
 
 **What the user gets back:**
 
-> Sorry about that, Priya Sharma. I've flagged the duplicate charge on card
-> 4111 1111 1111 1111 and we'll email priya.sharma@example.com within 24 hours.
+> Sorry about that, Krishnendu Ghosh. I've flagged the duplicate charge on card
+> 4111 1111 1111 1111 and we'll email krishnendu@example.com within 24 hours.
 
 **With person names switched on** (`PSEUDONYM_NAMES=true`), the provider
 receives:
@@ -75,9 +75,12 @@ off by default because it is slow and takes some ordinary words for names
 To adopt it, an app changes its API base URL and sets the model name to the one
 Pseudonym is configured for. No other code changes.
 
-_(All example data in this repo is synthetic. 4111 1111 1111 1111 is a published
-test card number. Both outputs above were produced by the gateway itself on
-2026-10-11, the second with the model on that CPU.)_
+_(The name in this example is the author's own; the email address is at
+the reserved `example.com` domain, and 4111 1111 1111 1111 is a published
+test card number. All other example data in this repo is synthetic. The
+provider's view with names off and on, and the reply restored from a
+scripted model answer, were produced by the gateway itself on
+2026-12-24, names on with the model on that CPU.)_
 
 ## The promise
 
@@ -205,6 +208,10 @@ with the alternatives rejected: [Design](docs/design.md).
 - **Real providers:** runs against a real Ollama and Gemini's endpoint,
   recorded and replayed in the tests
   ([details](docs/results.md#real-providers)).
+- **Checked by GitHub as well:** CodeQL code scanning, Dependabot and
+  secret scanning, with no open alert on 2026-12-24; the first CodeQL
+  scan found a weak test, now fixed
+  ([details](docs/running.md#githubs-own-security-checks)).
 
 ## A five-minute tour of the code
 
@@ -311,7 +318,7 @@ Every entry in full: [Threat model](docs/threat-model.md).
 - [Threat model](docs/threat-model.md): what is and is not protected, in
   full.
 - [Running Pseudonym](docs/running.md): locally, with Gemini, in Docker;
-  what it refuses; what CI checks.
+  what it refuses; what CI and GitHub's security checks cover.
 - [Person names](docs/person-names.md): what they cost, install, licence,
   and which CPUs reproduce the figures.
 - [User manual](docs/user-manual.md): every setting and start-up message.
@@ -320,7 +327,8 @@ Every entry in full: [Threat model](docs/threat-model.md).
 - [Decision record](docs/decisions.md) and [bug log](docs/bug-log.md):
   every design decision as an ADR, and every real bug with its root cause
   and the test that now guards it.
-- [Security policy](SECURITY.md).
+- [Security policy](SECURITY.md): how to report a problem, and how the
+  repository checks itself.
 
 ## Tech stack
 

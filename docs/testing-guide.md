@@ -5127,3 +5127,39 @@ no failure and an event-loop p99 of at most 25 ms, so bug 79 is closed.
 The tables: [Measured results](results.md#what-the-gateway-itself-costs-a-request).
 `test/integration/detection-pool.timing.test.ts` guards the same shape
 on every run of the suite.
+
+## Code scanning with CodeQL (2026-12-24, ADR-065, bug-log 88)
+
+**What it is.** CodeQL is GitHub's static analysis: it reads the code,
+without running it, and looks for known vulnerability patterns. The
+repository uses GitHub's default setup, switched on in the settings
+(Security and quality → Code scanning), so there is no workflow file;
+its runs appear in the Actions tab as "CodeQL", and its alerts under
+Security and quality → Code scanning.
+
+**What it adds to the tests.** The tests check what Pseudonym promises.
+CodeQL checks for mistakes nobody wrote a test for, such as a sensitive
+value reaching a log line, or a regular expression that misreads HTML,
+including in test and script files. The other GitHub checks are
+described in [running.md](running.md#githubs-own-security-checks).
+
+**The first scan (at `db58d64`)** raised two alerts, both rated High.
+Each was read before anything changed:
+
+| Alert                                       | Where                                 | Verdict                                                                                                                                                                                                                                                                  | What was done                                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bad HTML filtering regexp                   | `test/integration/demo-build.test.ts` | **Real.** The check that the built demo page loads only its own script listed tags with `/<script[^>]*>/g`, which is case-sensitive; browsers are not, so a `<SCRIPT …>` tag would have passed. A probe on a page with both tags: the old pattern found 1, the new one 2 | `/<script\b[^>]*>/gi`; bug-log 88                                                                                                                                |
+| Clear-text logging of sensitive information | `scripts/run-end-to-end.ts`           | **No leak.** The printed value is the provider's base URL. It was read from the configuration object that also holds the API key, and CodeQL treats every field of that object as sensitive                                                                              | The URL is now worked out without that object. A probe compared old and new: equal in all six cases (stub or not, both calls, with and without a trailing slash) |
+
+The scan of the fix (`3426b56`) closed both: 0 open.
+
+**Handling a new alert** (the rule in ADR-065):
+
+1. Open it and read its path ("Show paths" shows how the value travels).
+2. Decide whether it is real, from the code, not from the alert's
+   severity.
+3. Real: a bug-log entry, a fix and a test that would have caught it,
+   then push; the next scan closes the alert.
+4. Not real: dismiss it on GitHub with the reason written there. Change
+   code only if the change is an improvement on its own, keeps the
+   behaviour identical, and a check shows that it does.

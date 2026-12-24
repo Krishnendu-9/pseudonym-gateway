@@ -194,6 +194,7 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-062](#adr-062) | Comparing detection with Microsoft Presidio, on three datasets                                       | 2026-12-19 | measured 2026-12-24 (plan committed before the run)                   | result 2026-12-24 (published as measured)                                                                                                                                                               |
 | [ADR-063](#adr-063) | A static demo page that runs the real code in the browser                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-064](#adr-064) | A 95% interval beside every held-out figure                                                          | 2026-12-24 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-065](#adr-065) | Code scanning with CodeQL, GitHub's default setup                                                    | 2026-12-24 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 
 ¹ No status of its own. The preamble above says each entry records an
 accepted decision, and nothing in the entry says otherwise; where part of
@@ -16831,3 +16832,65 @@ against the published values for 0/10, 5/10 and 10/10. The counts and
 `eval/baseline.json` do not change; only the results block, which `npx
 tsx eval/run.ts --update` regenerates. `test/unit/readme-facts.test.ts`
 computes the README's interval from the stored counts.
+
+---
+
+<a id="adr-065"></a>
+
+## ADR-065: Code scanning with CodeQL, GitHub's default setup (2026-12-24; the user's decision)
+
+**Status.** Accepted. Recommended in a review session; the user switched
+it on in the repository's settings on 2026-12-24.
+
+**Context.** The repository already checked itself in several ways: the
+CI workflow (tests, coverage, the evaluation, the Docker smoke test),
+`npm audit` on every push and weekly (ADR-050), the repo-hygiene test
+for anything credential-shaped, and GitHub's Dependabot alerts, secret
+scanning and private vulnerability reporting. Nothing read the code
+itself for known vulnerability patterns, such as a sensitive value
+written to a log or a regular expression that misreads HTML. The
+Security tab showed code scanning as "Needs setup", the one check a
+visitor to that tab could see was missing, on a project whose promise
+is that data does not leak.
+
+**Options.**
+
+1. Leave it off. The tests prove the promise; a scanner adds alerts to
+   read.
+2. CodeQL, default setup: run and configured by GitHub from the
+   repository's settings, with no workflow file in the repository; free
+   for public repositories.
+3. CodeQL, advanced setup: a committed workflow with chosen query
+   suites. More control, and one more file to keep up to date.
+4. A third-party scanner (Semgrep, SonarCloud and the like): an outside
+   service and account, not needed while GitHub's own tool reads
+   TypeScript.
+
+**Decision: 2.** Default setup, with its default queries. Its
+configuration lives in the repository's settings, not in a file, so
+nothing in the repository records it except this ADR and
+[running.md](running.md#githubs-own-security-checks).
+
+**Consequences.**
+
+- The first scan (2026-12-24, at `db58d64`) raised two alerts, both
+  rated High:
+  - "Bad HTML filtering regexp" in `test/integration/demo-build.test.ts`:
+    real. The test that the demo page loads only its own script read
+    script tags in lower case only. Fixed; bug-log 88.
+  - "Clear-text logging of sensitive information" in
+    `scripts/run-end-to-end.ts`: no leak. The printed value is the
+    provider's base URL, read from the configuration object that also
+    holds the API key, and CodeQL does not tell that object's fields
+    apart. The script now works out the URL without that object; a
+    probe showed the same value in all six cases (stub or not, both
+    calls, with and without a trailing slash).
+- Both closed in the scan of the fix, `3426b56`: 0 open.
+- **The rule for later alerts.** Each is read before anything changes.
+  A real one is a bug: a bug-log entry, a fix and a test, as rule 9
+  says. A false positive is dismissed on GitHub with its reason written
+  there, never hidden by changing code only to make the alert go away;
+  a change made anyway, as for the second alert above, must keep the
+  behaviour identical and say so.
+- Its runs appear in the Actions tab as "CodeQL". It does not change
+  `ci.yml`, and CI's result does not depend on it.
