@@ -50,7 +50,9 @@ describe('buildDemo', () => {
     expect(page).toContain(
       "content=\"default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; img-src data:\"",
     );
-    expect([...page.matchAll(/<script[^>]*>/g)].map((m) => m[0])).toEqual([
+    // Case-insensitive, as browsers read tag names: `<SCRIPT …>` is a
+    // script too (bug-log 88, found by CodeQL).
+    expect([...page.matchAll(/<script\b[^>]*>/gi)].map((m) => m[0])).toEqual([
       '<script type="module" src="./page.js">',
     ]);
     expect(readFileSync(join(out, 'page.js'), 'utf8')).toContain("from './demo.js'");

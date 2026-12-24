@@ -30,14 +30,13 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, parseEnv } from 'node:util';
-import type { Env } from '../src/config/env.js';
+import { PROVIDER_BASE_URL_DEFAULTS, type Env } from '../src/config/env.js';
 import { nameOptions } from '../src/config/wiring.js';
 import type { NameFinder } from '../src/gateway/server.js';
 import {
   CALLS,
   MODEL,
   SPACING_MS,
-  gatewayEnv,
   gatewayStarter,
   newAttempt,
   plantedForms,
@@ -132,7 +131,10 @@ const startNames = async (env: Env): Promise<NameFinder> => {
 };
 
 const say = (line: string): void => console.log(line);
-const providerBase = gatewayEnv(CALLS[0]!, key, stub?.baseUrl).PSEUDONYM_PROVIDER_BASE_URL;
+// The base URL gatewayEnv gives the gateway (gemini's default, or the
+// stub's), worked out without the key, so no value derived from the key
+// is ever printed (CodeQL js/clear-text-logging).
+const providerBase = stub?.baseUrl ?? PROVIDER_BASE_URL_DEFAULTS.gemini;
 const dir = newAttempt(out, { ...about, startedAt: new Date().toISOString() });
 say(`${dryRun ? 'dry run' : 'live run'}: ${MODEL}, e1 then e2, ${SPACING_MS / 1000} s apart`);
 say(`provider base URL ${providerBase}; recordings in ${dir}`);

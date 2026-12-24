@@ -3585,3 +3585,24 @@ which ran its names-on texts (20 per dataset) without a refusal after
 the fix, and stops on the first refusal. No unit test: the script is
 wiring, outside the coverage gate. The detector's queue rules are tested
 in `test/unit/gateway/names.test.ts`.
+
+## 88. The demo page's script check read only lower-case tags (2026-12-24, found by CodeQL)
+
+**Symptom:** the first CodeQL scan (default setup, switched on that day)
+raised "Bad HTML filtering regexp" on
+`test/integration/demo-build.test.ts`, the test that the built demo page
+loads only its own script.
+
+**Root cause:** the test listed the page's script tags with
+`/<script[^>]*>/g`, which is case-sensitive. Browsers read tag names in
+any case, so a second tag written `<SCRIPT …>` would load and the test
+would still pass. A probe on a page with both tags: the old pattern
+found 1, the new one 2. The page's CSP (`script-src 'self'`) still
+limits what such a tag could load, so this was a weak test, not a hole
+in the demo.
+
+**Fix:** `/<script\b[^>]*>/gi`, matching tag names in any case, with a
+comment naming this entry.
+
+**Guarded by:** the same test, now case-insensitive; `demo-build.test.ts`
+passes with the page as built.
