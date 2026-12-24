@@ -23,7 +23,7 @@ export const PROVIDER_BASE_URL_DEFAULTS: Readonly<Record<Provider, string>> = {
 
 /**
  * Whether a URL's host, as the URL parser reads it, is this machine, so that
- * a key sent to it never crosses a network (ADR-041): `localhost`, an IPv4
+ * a key sent to it never crosses a network: `localhost`, an IPv4
  * address in 127.0.0.0/8, or `[::1]`. A name that merely resolves to one
  * (`127.0.0.1.nip.io`, `localhost.`) is not, nor is an IPv4-mapped IPv6
  * address (`[::ffff:7f00:1]`). The parser has already lower-cased names,
@@ -109,7 +109,7 @@ const envSchema = z
     // Required for gemini (below); a local Ollama ignores it. While it is
     // set, a plain-HTTP base URL must be loopback (below).
     PSEUDONYM_PROVIDER_API_KEY: z.string().min(1).optional(),
-    // The client side's credential (ADR-052). Unset: the chat endpoint
+    // The client side's credential. Unset: the chat endpoint
     // serves anyone who reaches the port, so it starts only on loopback
     // unless asked for (below). Set: every chat request
     // must send `Authorization: Bearer <token>`. A token that is too short or
@@ -121,6 +121,10 @@ const envSchema = z
     // the port. "true" starts it anyway, with a warning; asked for by name,
     // like PSEUDONYM_DISABLE_HARDENING.
     PSEUDONYM_ALLOW_NO_TOKEN: booleanFlag('false'),
+    // Chat requests per client address per minute (ADR-066). Unset: no
+    // limit, the default, for a gateway behind one application, where the
+    // limit belongs in the reverse proxy and every request shares an address.
+    PSEUDONYM_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().optional(),
     // Local models on a CPU can take minutes for a long answer. Streaming
     // applies it to every wait instead: the headers, then each next piece.
     PSEUDONYM_PROVIDER_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
@@ -139,7 +143,7 @@ const envSchema = z
     // gateway will read, all of which it holds in memory. About 250,000
     // English tokens.
     PSEUDONYM_MAX_RESPONSE_BYTES: z.coerce.number().int().positive().default(1_048_576),
-    // 32 MiB (ADR-020): the most of a streamed response, counted on the wire.
+    // 32 MiB: the most of a streamed response, counted on the wire.
     // Every streamed token is its own chunk of 205 to 255 bytes, and reasoning
     // tokens are chunks too, so a 32,768-token answer after as much reasoning
     // is 13.4 to 16.3 MiB. Not a memory bound: a stream is never held whole
@@ -152,12 +156,12 @@ const envSchema = z
     // Person names (ADR-035: off by default, too slow and too many false
     // positives to be on for everyone). Unlike the switches above it has no
     // default and stays text: a configuration with names off is then exactly
-    // the configuration from before names existed (ADR-037). nameFinder() in
+    // the configuration from before names existed. nameFinder() in
     // wiring.ts reads it.
     PSEUDONYM_NAMES: z.enum(['true', 'false']).optional(),
     // With names on: how long a request may wait for its names, queued and
     // running together, and how many requests may wait while the model works
-    // on another (ADR-037). No default here, for the same reason as
+    // on another. No default here, for the same reason as
     // PSEUDONYM_NAMES: their defaults are applied by nameOptions() in
     // wiring.ts, which only names on reaches.
     PSEUDONYM_NAMES_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
@@ -171,7 +175,7 @@ const envSchema = z
     // GET /metrics, counts and timings only (ADR-058). Off: counts per type
     // are a weak side channel on a quiet gateway, so they are asked for.
     PSEUDONYM_METRICS: booleanFlag('false'),
-    // The detection pool (ADR-061): how many worker threads, how many
+    // The detection pool: how many worker threads, how many
     // requests may wait while all are busy, and how long a request may
     // take, waiting and analysis together. Defaults are applied by
     // detectionOptions() in wiring.ts: the thread count depends on the CPUs.
@@ -179,7 +183,7 @@ const envSchema = z
     PSEUDONYM_DETECTION_MAX_QUEUE: z.coerce.number().int().nonnegative().optional(),
     PSEUDONYM_DETECTION_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
   })
-  // PERSON exists only with names on (ADR-037), and allowing it is names off
+  // PERSON exists only with names on, and allowing it is names off
   // (ADR-057): either would be a setting that silently does nothing, so it
   // refuses to start. Like the checks below, they run even when another
   // variable is wrong, and check each field's type before reading it.
@@ -199,7 +203,7 @@ const envSchema = z
     { path: ['PSEUDONYM_ALLOW_VALUES'], when: () => true },
   )
   // A hosted provider without a key would fail on every request; refuse to
-  // start instead (ADR-041). The issue names the
+  // start instead. The issue names the
   // variable only, like every other. `when` runs the check even when another
   // variable is wrong, so one start-up lists every problem; it reads only
   // these two fields, compared exactly, so a half-parsed object is safe.
@@ -207,7 +211,7 @@ const envSchema = z
     (env) => !(env.PSEUDONYM_PROVIDER === 'gemini' && env.PSEUDONYM_PROVIDER_API_KEY === undefined),
     { path: ['PSEUDONYM_PROVIDER_API_KEY'], when: () => true },
   )
-  // A credential must not cross a network in clear (ADR-041): anyone on the
+  // A credential must not cross a network in clear: anyone on the
   // path could read it. With a key set, for any provider, a plain-HTTP base
   // URL must be loopback; such a URL starts with a warning (baseUrlWarning,
   // wiring.ts). With no key, any URL is accepted. Only a URL that is set is

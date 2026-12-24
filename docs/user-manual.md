@@ -323,6 +323,7 @@ Node 22.20 or newer is required (`.nvmrc` says 22.23.3). It listens on
 | `PSEUDONYM_PROVIDER_API_KEY`            | unset                                    | Sent as `Authorization: Bearer …` only if set (local Ollama ignores it); required for Gemini                                                                   |
 | `PSEUDONYM_GATEWAY_TOKEN`               | unset                                    | Set: every chat request must send `Authorization: Bearer <this>` (a client's `apiKey`), or gets a 401. At least 32 characters; see "Who can call it" (ADR-052) |
 | `PSEUDONYM_ALLOW_NO_TOKEN`              | false                                    | `true`: start with no token on a non-loopback `HOST`, which otherwise refuses to start (ADR-052 amendment)                                                     |
+| `PSEUDONYM_RATE_LIMIT_PER_MINUTE`       | unset (no limit)                         | Chat requests per client address per minute, then a 429 with `Retry-After`; see "Rate limit" (ADR-066)                                                         |
 | `PSEUDONYM_PROVIDER_TIMEOUT_MS`         | 120000                                   | How long to wait for the model: the whole call, or when streaming each wait (Phase 4b)                                                                         |
 | `PSEUDONYM_MAX_BODY_BYTES`              | 262144 (256 KiB)                         | Larger requests get a 413 (ADR-015)                                                                                                                            |
 | `PSEUDONYM_MAX_RESPONSE_BYTES`          | 1048576 (1 MiB)                          | The most of a non-streamed provider answer Pseudonym reads (Phase 4b, ADR-020)                                                                                 |
@@ -1979,6 +1980,18 @@ How to read them:
   Aadhaar number at 10:03" can point at one person's request; that is
   why they are off by default and behind the token
   ([threat model](threat-model.md)).
+
+## Rate limit (2026-12-25, ADR-066)
+
+Off by default. `PSEUDONYM_RATE_LIMIT_PER_MINUTE=60` lets each client
+address send 60 chat requests a minute; the next gets a `429` with code
+`rate_limit_exceeded` and a `Retry-After` in seconds, before the token is
+checked and before the body is read. `/health` and `/metrics` are not
+limited. The window is fixed and in memory, so a restart clears it.
+
+Use it when clients reach the gateway directly. Behind a reverse proxy
+every request comes from the proxy's address, so the limit would apply to
+all clients together: set the limit in the proxy instead.
 
 ## Start-up messages
 

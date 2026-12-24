@@ -64,7 +64,7 @@ const withoutPrefix = (model: string): string =>
 
 /**
  * A start-up warning when the configured model has no measured refusals but
- * differs only by a leading `models/` from a model that does (ADR-041).
+ * differs only by a leading `models/` from a model that does.
  * Starting without the checks is correct, since the provider still refuses
  * what it refuses, but the operator would not notice that the checks are
  * off. Names both models: configuration, not request content.
@@ -167,7 +167,7 @@ export function policy(env: Env): RedactionPolicy | undefined {
 }
 
 /**
- * One start-up line saying what the policy changes (ADR-057): the types
+ * One start-up line saying what the policy changes: the types
  * blocked and allowed, and how many values are allowed per type. Never the
  * values: they are configuration, but they are the kind of text this
  * gateway keeps out of its logs. Undefined when nothing differs from the
@@ -237,6 +237,9 @@ export function serverConfig(env: Env): ServerConfig {
       : { gatewayToken: env.PSEUDONYM_GATEWAY_TOKEN }),
     ...(built === undefined ? {} : { policy: built }),
     ...(env.PSEUDONYM_METRICS ? { metrics: true } : {}),
+    ...(env.PSEUDONYM_RATE_LIMIT_PER_MINUTE === undefined
+      ? {}
+      : { rateLimitPerMinute: env.PSEUDONYM_RATE_LIMIT_PER_MINUTE }),
     detection: detectionOptions(env),
     bodyLimit: env.PSEUDONYM_MAX_BODY_BYTES,
     restoreInUnsafeRegions: env.PSEUDONYM_RESTORE_IN_UNSAFE_REGIONS,

@@ -3,6 +3,13 @@
 Short ADRs for each accepted design decision. Format: context, options, decision,
 consequences.
 
+**How this record was written.** It is a working log, kept while I built
+Pseudonym with an AI coding assistant. "The user" is me, the author;
+"the assistant" is the coding tool. Decisions and rulings are mine unless
+an entry says otherwise. The assistant's drafts, predictions and
+recommendations are labelled as its own and left as written, so that a
+registration shows who predicted what before the measurement it governs.
+
 **Provenance.** This record was kept outside the repository until
 2026-10-03 and published on that date. The ADRs before ADR-036 were
 written at the time of the decisions they record, several of them (ADR-035
@@ -195,6 +202,7 @@ ADR-041's sections (numbered in the entry; ▸ marks a subsection):
 | [ADR-063](#adr-063) | A static demo page that runs the real code in the browser                                            | 2026-12-19 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-064](#adr-064) | A 95% interval beside every held-out figure                                                          | 2026-12-24 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 | [ADR-065](#adr-065) | Code scanning with CodeQL, GitHub's default setup                                                    | 2026-12-24 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
+| [ADR-066](#adr-066) | An optional rate limit per client address, off by default                                            | 2026-12-25 | accepted (the user's decision)                                        | —                                                                                                                                                                                                       |
 
 ¹ No status of its own. The preamble above says each entry records an
 accepted decision, and nothing in the entry says otherwise; where part of
@@ -16894,3 +16902,49 @@ nothing in the repository records it except this ADR and
   behaviour identical and say so.
 - Its runs appear in the Actions tab as "CodeQL". It does not change
   `ci.yml`, and CI's result does not depend on it.
+
+<a id="adr-066"></a>
+
+## ADR-066: An optional rate limit per client address, off by default (2026-12-25; the user's decision)
+
+**Status.** Accepted. Recommended in a review session; the user approved
+it on 2026-12-25.
+
+**Context.** SECURITY.md listed "No per-client limits": one client can
+fill the shared detection queue (64 by default) and everyone else then
+gets a 503 until it drains, and the advice was a rate limit in the
+reverse proxy. That advice still holds for the intended deployment, one
+application behind a proxy, where every request reaches the gateway from
+the same address. It does not help someone who runs the gateway where
+several clients reach it directly, and a gateway with no limit of its
+own is a fair first question in a review.
+
+**Options.**
+
+1. Keep it documented only.
+2. `@fastify/rate-limit`: a fourth runtime dependency, for a fixed window
+   per key that fits in one small module.
+3. A small limiter of its own, off by default.
+
+**Decision: 3.** `PSEUDONYM_RATE_LIMIT_PER_MINUTE` sets how many chat
+requests one client address may send per minute (`src/gateway/rate-limit.ts`).
+Unset, the default, there is no limit and nothing changes. Past the
+limit a request gets a 429, code `rate_limit_exceeded`, with a
+`Retry-After` in whole seconds, before the token check and before the
+body is read, so a flood of wrong tokens is limited too. `/health` and
+`/metrics` are not limited.
+
+**Consequences.**
+
+- The window is fixed (one minute from an address's first request), so
+  an address can send up to twice the limit across a window boundary.
+- Counts live in memory, in one process: a restart clears them, and
+  they are not shared with anything. The map holds only addresses seen
+  within about the last two minutes; expired ones are dropped at most
+  once a minute.
+- The address is the socket's (Fastify's `request.ip`, with
+  `trustProxy` off). Behind a proxy every client shares the proxy's
+  address, so there the limit becomes one limit for everyone: set it in
+  the proxy instead, as before.
+- Tests: `test/unit/gateway/rate-limit.test.ts` on a fake clock, and
+  `test/integration/rate-limit.test.ts` on the real server.

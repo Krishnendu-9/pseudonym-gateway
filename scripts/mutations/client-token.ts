@@ -66,8 +66,8 @@ export const MUTATIONS: readonly Mutation[] = [
     what: 'the token is checked after the body is parsed',
     file: SERVER,
     tests: TESTS,
-    find: "app.post('/v1/chat/completions', { onRequest },",
-    replace: "app.post('/v1/chat/completions', { preHandler: onRequest },",
+    find: 'app.post(CHAT_PATH, { onRequest: [limit, onRequest] },',
+    replace: 'app.post(CHAT_PATH, { onRequest: [limit], preHandler: onRequest },',
   },
   {
     id: 'CT7',

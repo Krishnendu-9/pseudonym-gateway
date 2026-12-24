@@ -5128,6 +5128,24 @@ The tables: [Measured results](results.md#what-the-gateway-itself-costs-a-reques
 `test/integration/detection-pool.timing.test.ts` guards the same shape
 on every run of the suite.
 
+## Rate limit (2026-12-25, ADR-066)
+
+Off by default; `PSEUDONYM_RATE_LIMIT_PER_MINUTE` limits chat requests
+per client address.
+
+- `test/unit/gateway/rate-limit.test.ts`, on a fake clock: the limit in a
+  minute, then the seconds left (at least 1); a new window a minute after
+  the first request; each address counted on its own; expired addresses
+  dropped at most once a window; and the 429's fixed body, code and
+  `Retry-After`.
+- `test/integration/rate-limit.test.ts`, the real server: a 429 past the
+  limit with the provider not called; another address still served; a
+  request with a wrong token counted too (the limit comes first);
+  `/health` never limited; and with no limit set, nothing changes.
+- `env.test.ts` and `wiring.test.ts`: unset by default, a positive whole
+  number when set, anything else refuses to start naming the variable;
+  it reaches the server only when set.
+
 ## Code scanning with CodeQL (2026-12-24, ADR-065, bug-log 88)
 
 **What it is.** CodeQL is GitHub's static analysis: it reads the code,

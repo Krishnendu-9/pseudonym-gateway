@@ -57,8 +57,8 @@ const REDACTION = [
   // The policy's comment and line added with ADR-057, the metrics with
   // ADR-058 (both 2026-12-01), the detection pool with ADR-061 (2026-12-19).
   '    // A blocked type refuses the request here (422), before the provider.',
-  '    // With metrics on, its time and any block are recorded (ADR-058). With',
-  '    // the pool, each text is analysed in a thread first (ADR-061); a pool',
+  '    // With metrics on, its time and any block are recorded. With',
+  '    // the pool, each text is analysed in a thread first; a pool',
   '    // that cannot answer is a 503, and nothing is sent.',
   '    const outbound = await measureRedaction(metrics, async () => {',
   '      const texts = requestTexts(chat);',

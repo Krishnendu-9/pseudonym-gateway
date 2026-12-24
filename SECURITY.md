@@ -19,13 +19,16 @@ calling it, a compromised host, prompt injection beyond the one
 URL-exfiltration path it mitigates, and more. How much it detects is
 measured and published per data type.
 
-**No per-client limits.** The gateway is meant to sit behind one
-application, so it has no rate limit and no fairness between clients. One
-client can fill the shared detection queue (64 requests by default), and
-everyone else then gets a 503 until it drains. With person names on, one
-large request holds the name model for up to about two minutes, and that
-call cannot be cancelled once it has started. Put a rate limit in the
-reverse proxy in front of the gateway.
+**Per-client limits are off by default.** The gateway is meant to sit
+behind one application, so out of the box it has no rate limit and no
+fairness between clients. One client can fill the shared detection queue
+(64 requests by default), and everyone else then gets a 503 until it
+drains. With person names on, one large request holds the name model for
+up to about two minutes, and that call cannot be cancelled once it has
+started. Behind a reverse proxy, put the rate limit there. Where clients
+reach the gateway directly, `PSEUDONYM_RATE_LIMIT_PER_MINUTE` limits each
+client address ([ADR-066](docs/decisions.md#adr-066)); it limits how
+often a client can send, not how large each request is.
 
 A report that a listed limit exists is not a vulnerability. A report that a
 limit is wider than documented, or that a documented protection does not

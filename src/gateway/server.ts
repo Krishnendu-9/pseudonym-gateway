@@ -2,7 +2,8 @@
 // format, streamed (server-sent events) or not.
 //
 // A request's life, in the route handler below:
-//  1. With a gateway token set, the token is checked before the body is
+//  1. With a rate limit set, the client's address is counted, then with a
+//     gateway token set, the token is checked: both before the body is
 //     even read.
 //  2. Fastify parses the JSON body (application/json only, size-capped);
 //     parseChatRequest() refuses any field not on the allowlist.
@@ -30,7 +31,7 @@
 //
 // Decisions: ADR-001 (Fastify, and its amendment), ADR-012 (the mapping's
 // lifetime), ADR-019 (streaming), ADR-037 (names), ADR-052 (token),
-// ADR-057 (policy), ADR-061 (the detection pool).
+// ADR-057 (policy), ADR-061 (the detection pool), ADR-066 (rate limit).
 
 import { Readable } from 'node:stream';
 import Fastify, {
@@ -53,6 +54,7 @@ import {
 import { GatewayError, isProviderRejection, safeErrorDetails, toGatewayError } from './errors.js';
 import { loggerOptions, type LogStream } from './logging.js';
 import { measureRedaction, Metrics, METRICS_CONTENT_TYPE, streamOutcome } from './metrics.js';
+import { RateLimiter, rateLimited } from './rate-limit.js';
 import type { NameSpans } from '../redaction/redact.js';
 import { redactRequest, requestTexts } from './redact-request.js';
 import { refusedParameter } from './refusals.js';
@@ -82,9 +84,15 @@ export interface ServerConfig {
   readonly refusals?: ModelRefusals;
   /**
    * Set: every chat request must carry `Authorization: Bearer <this>`, or it
-   * gets a 401 before its body is read (ADR-052). Absent: no check.
+   * gets a 401 before its body is read. Absent: no check.
    */
   readonly gatewayToken?: string;
+  /**
+   * Set: at most this many chat requests per client address per minute,
+   * then a 429 with Retry-After, before the token check. Absent:
+   * no limit, the default for a gateway behind one application.
+   */
+  readonly rateLimitPerMinute?: number;
   readonly bodyLimit: number;
   readonly restoreInUnsafeRegions: boolean;
   readonly placeholderInstruction: boolean;
@@ -95,13 +103,13 @@ export interface ServerConfig {
   readonly names?: NameFinder;
   /**
    * What each detected type gets: redacted, blocked (422, nothing sent) or
-   * allowed (ADR-057). Absent: everything is redacted.
+   * allowed. Absent: everything is redacted.
    */
   readonly policy?: RedactionPolicy;
   /** True: GET /metrics, counts and timings only (ADR-058). Absent: no route, no hook. */
   readonly metrics?: boolean;
   /**
-   * Detection in a pool of worker threads (ADR-061), so that it never holds
+   * Detection in a pool of worker threads, so that it never holds
    * the event loop. serverConfig() always sets it. Absent: each text is
    * analysed on the event loop, as before the pool (most tests).
    */
@@ -114,7 +122,7 @@ export interface ServerConfig {
 /**
  * One `info` line per answer that carried `extra_content` (ADR-041 section
  * 15, decision 3): how many, and each thought signature's length, nothing
- * else. The metrics (ADR-058) do not count these, so the count is the
+ * else. The metrics do not count these, so the count is the
  * number of these lines; the content itself was dropped by the adapter.
  */
 function logDropped(log: FastifyBaseLogger, dropped: DroppedExtras | undefined): void {
@@ -211,7 +219,7 @@ export function buildServer(
   );
 
   // Unhealthy once the name model has crashed: it is not restarted, so the
-  // process has to be (ADR-036). Or once no detection thread is left
+  // process has to be. Or once no detection thread is left
   // (ADR-061): one that crashes is replaced, one that cannot start is not.
   app.get('/health', (_request, reply) =>
     (config.names === undefined || config.names.healthy) && (pool === undefined || pool.healthy)
@@ -220,7 +228,7 @@ export function buildServer(
   );
 
   // onRequest runs before the body is read: a request without the token is
-  // refused whatever it carries, and nothing of it is parsed (ADR-052).
+  // refused whatever it carries, and nothing of it is parsed.
   const authorized =
     config.gatewayToken === undefined ? undefined : bearerCheck(config.gatewayToken);
   const onRequest = async (request: FastifyRequest): Promise<void> => {
@@ -229,7 +237,19 @@ export function buildServer(
     }
   };
 
-  // Metrics (ADR-058): only when asked for. The route takes the same token
+  // The optional limit per address, on chat only and ahead of the
+  // token check, so that a flood of wrong tokens is limited too. The address
+  // is the socket's: behind a proxy every client shares one.
+  const limiter =
+    config.rateLimitPerMinute === undefined
+      ? undefined
+      : new RateLimiter(config.rateLimitPerMinute);
+  const limit = async (request: FastifyRequest): Promise<void> => {
+    const retryAfter = limiter?.take(request.ip) ?? 0;
+    if (retryAfter > 0) throw rateLimited(retryAfter);
+  };
+
+  // Metrics: only when asked for. The route takes the same token
   // check as chat; the hook counts chat requests only, once each has been
   // answered in full (a client that leaves mid-answer is not counted).
   const metrics = config.metrics === true ? new Metrics() : undefined;
@@ -247,7 +267,7 @@ export function buildServer(
     );
   }
 
-  app.post('/v1/chat/completions', { onRequest }, async (request, reply) => {
+  app.post(CHAT_PATH, { onRequest: [limit, onRequest] }, async (request, reply) => {
     const chat = parseChatRequest(request.body);
     streamed.set(request, chat.stream === true);
     if (chat.model !== config.model) {
@@ -275,8 +295,8 @@ export function buildServer(
 
     const mapping = new PlaceholderMapping();
     // A blocked type refuses the request here (422), before the provider.
-    // With metrics on, its time and any block are recorded (ADR-058). With
-    // the pool, each text is analysed in a thread first (ADR-061); a pool
+    // With metrics on, its time and any block are recorded. With
+    // the pool, each text is analysed in a thread first; a pool
     // that cannot answer is a 503, and nothing is sent.
     const outbound = await measureRedaction(metrics, async () => {
       const texts = requestTexts(chat);

@@ -391,6 +391,22 @@ describe('PSEUDONYM_POLICY and PSEUDONYM_ALLOW_VALUES (ADR-057)', () => {
   });
 });
 
+describe('PSEUDONYM_RATE_LIMIT_PER_MINUTE (ADR-066)', () => {
+  it('unset by default; a positive whole number when set', () => {
+    expect([
+      'PSEUDONYM_RATE_LIMIT_PER_MINUTE' in loadEnv(REQUIRED),
+      loadEnv({ ...REQUIRED, PSEUDONYM_RATE_LIMIT_PER_MINUTE: '120' })
+        .PSEUDONYM_RATE_LIMIT_PER_MINUTE,
+    ]).toEqual([false, 120]);
+  });
+
+  it.each(['0', '-5', '1.5', 'lots', ''])('%j refuses to start, naming the variable', (value) => {
+    expect(() => loadEnv({ ...REQUIRED, PSEUDONYM_RATE_LIMIT_PER_MINUTE: value })).toThrow(
+      /^Invalid environment variables: PSEUDONYM_RATE_LIMIT_PER_MINUTE$/,
+    );
+  });
+});
+
 describe('PSEUDONYM_METRICS (ADR-058)', () => {
   it('true and false only, off by default', () => {
     expect([

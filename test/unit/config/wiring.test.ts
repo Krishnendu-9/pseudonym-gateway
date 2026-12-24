@@ -406,6 +406,16 @@ describe('allowValuesWarning (ADR-057 amendment)', () => {
   });
 });
 
+describe('rate limit (ADR-066)', () => {
+  it('reaches the server only when set', () => {
+    const limited = loadEnv({ PSEUDONYM_MODEL: 'qwen3:8b', PSEUDONYM_RATE_LIMIT_PER_MINUTE: '30' });
+    expect([
+      'rateLimitPerMinute' in serverConfig(env),
+      serverConfig(limited).rateLimitPerMinute,
+    ]).toEqual([false, 30]);
+  });
+});
+
 describe('metrics (ADR-058)', () => {
   const TOKEN = 'gateway-token-0123456789abcdefghij';
   const metricsEnv = (vars: Record<string, string>) =>
