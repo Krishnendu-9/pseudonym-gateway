@@ -13,6 +13,21 @@ detects before it reaches an LLM, and restores it in the reply.**
 > CI: detection, the gateway (streamed and not), the evaluation, optional
 > person names, two providers and a Docker image.
 
+**Scope, in three lines:**
+
+- **What it finds:** Indian identifiers (Aadhaar, PAN, IFSC, UPI, voter ID,
+  passport) and universal ones (cards, emails, phone numbers, IP addresses,
+  secrets, dates of birth), plus any long number nothing else claimed.
+  Person names only with `PSEUDONYM_NAMES=true`. No detector for IBANs, US
+  Social Security numbers or postal addresses
+  ([known gaps](docs/detection.md#known-gaps)).
+- **What it handles:** text chat, streamed or not. Tool calls, images and
+  audio get a 400, and nothing is sent.
+- **What it limits:** nothing per client unless
+  `PSEUDONYM_RATE_LIMIT_PER_MINUTE` is set
+  ([ADR-066](docs/decisions.md#adr-066)); behind a reverse proxy, limit
+  there.
+
 **Start here:** [the design on one page](docs/design.md), then
 [a request's path through the code](docs/architecture.md).
 

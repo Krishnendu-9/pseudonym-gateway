@@ -47,6 +47,26 @@ storing anything between requests.
 5. One restorer for streamed and whole answers, decided from the left,
    and nothing restored inside URLs ([ADR-018](decisions.md#adr-018)).
 
+**The other decisions worth knowing**, about running it and measuring it:
+
+| Question                                     | Decision                                                                                                  | ADR                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| What may a request contain?                  | An allowlist of fields; tools, images and audio get a 400                                                 | [ADR-014](decisions.md#adr-014)                                  |
+| How is detection measured?                   | Two datasets, a generated one and a held-out one never used for tuning, with exact counts as thresholds   | [ADR-021](decisions.md#adr-021)                                  |
+| How sure are the held-out figures?           | A 95% Wilson interval beside each one                                                                     | [ADR-064](decisions.md#adr-064)                                  |
+| How does it compare with an existing tool?   | Against Microsoft Presidio on three datasets, one of them public (ai4privacy) and written by neither side | [ADR-062](decisions.md#adr-062)                                  |
+| Why are person names off by default?         | The model failed the speed and false-positive limits set before it was measured                           | [ADR-035](decisions.md#adr-035), [ADR-037](decisions.md#adr-037) |
+| How do large requests not stall the gateway? | Detection runs in a pool of worker threads behind a bounded queue; a full queue is a 503                  | [ADR-061](decisions.md#adr-061)                                  |
+| Who may call it?                             | An optional client token; with none, it refuses to start off loopback                                     | [ADR-052](decisions.md#adr-052)                                  |
+| How is one client kept from crowding out?    | An optional rate limit per client address, off by default                                                 | [ADR-066](decisions.md#adr-066)                                  |
+| Can a type be sent, or refused, on purpose?  | A policy per type: redact, block or allow                                                                 | [ADR-057](decisions.md#adr-057)                                  |
+| How is the process itself hardened?          | No core dumps, no inspector, a start-up guard; a read-only, non-root container                            | [ADR-016](decisions.md#adr-016), [ADR-046](decisions.md#adr-046) |
+
+You don't need the decision record itself to understand the design. It
+is long because it keeps every measurement's plan exactly as it was
+written before the run; read it for one decision at a time, from the
+links above.
+
 ## OpenAI-compatible API
 
 One endpoint, `POST /v1/chat/completions`, streamed or not, in OpenAI's
