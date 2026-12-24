@@ -63,7 +63,7 @@ const requestSchema = z.strictObject({
   stop: z.union([z.string(), z.array(z.string()).max(4)]).nullish(),
   n: z.literal(1).nullish(),
   logprobs: z.literal(false).nullish(),
-  // Accepted, then dropped (ADR-014).
+  // Accepted, then dropped.
   user: z.string().nullish(),
   safety_identifier: z.string().nullish(),
 });

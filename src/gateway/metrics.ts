@@ -132,7 +132,7 @@ export class Metrics {
     this.#streams.set(outcome, this.#streams.get(outcome)! + 1);
   }
 
-  /** How long one request's redaction step took, queue and worker included (ADR-061). */
+  /** How long one request's redaction step took, queue and worker included. */
   redaction(seconds: number): void {
     this.#redactionDuration.observe(seconds);
   }

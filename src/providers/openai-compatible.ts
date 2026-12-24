@@ -73,7 +73,7 @@ export interface OpenAICompatibleConfig {
   /** Sent as `Authorization: Bearer <key>`, only when set (local Ollama needs none). */
   readonly apiKey?: string | undefined;
   readonly timeoutMs: number;
-  /** The size cap in bytes for a non-streamed response (ADR-020). */
+  /** The size cap in bytes for a non-streamed response. */
   readonly maxResponseBytes: number;
   /**
    * The size cap in bytes for a streamed response, counted on the wire
@@ -133,7 +133,7 @@ export type RefusalRule =
 /** Every measured refusal for one model. */
 export type ModelRefusals = Readonly<Partial<Record<RefusableField, RefusalRule>>>;
 
-/** No single streamed event may be larger than this (ADR-020). Ollama's
+/** No single streamed event may be larger than this. Ollama's
  * chunks are a few hundred bytes. This, not `maxStreamBytes`, is what bounds
  * the memory a stream can take. */
 export const MAX_EVENT_BYTES = 65_536;

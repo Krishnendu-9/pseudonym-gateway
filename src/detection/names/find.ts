@@ -21,7 +21,7 @@ import { listSpans } from './gazetteer.js';
 import { joinDetections, NO_SCORE } from './join.js';
 import { detectionsAt, merge, type Point, type ScoredSpan } from './spans.js';
 
-/** B's operating point (ADR-035): kept at 0.9, or at 0.6 with a cue nearby. */
+/** B's operating point: kept at 0.9, or at 0.6 with a cue nearby. */
 export const MODEL_POINT: Point = { high: 0.9, mid: 0.6 };
 
 /** The model's answer is not something we can read: the request is refused. */

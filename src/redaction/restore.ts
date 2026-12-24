@@ -15,7 +15,7 @@
 // network request. This is the one exfiltration path Pseudonym mitigates,
 // not a general defence against prompt injection.
 //
-// Streaming (ADR-018): `StreamRestorer` takes the answer in pieces and
+// Streaming: `StreamRestorer` takes the answer in pieces and
 // gives back restored text as soon as it is decided. It holds back only the
 // end that could still become a placeholder (at most MAX_HELD_BACK code
 // units; variants.ts), and it decides every placeholder from the text on
@@ -42,7 +42,7 @@ import {
 const BRACKET_PATTERN = bracketPattern(ALL_NAMESPACES);
 const BARE_UNDERSCORE_PATTERN = barePattern(ALL_NAMESPACES, '_');
 const BARE_SPACE_PATTERN = barePattern([...BARE_SPACE_NAMESPACES], ' ');
-// "Card 1": a form restoration never rewrites (ADR-013); only counted.
+// "Card 1": a form restoration never rewrites; only counted.
 const OTHER_BARE_SPACE_PATTERN = barePattern(
   ALL_NAMESPACES.filter((namespace) => !BARE_SPACE_NAMESPACES.has(namespace)),
   ' ',
@@ -51,7 +51,7 @@ const OTHER_BARE_SPACE_PATTERN = barePattern(
 /**
  * Why a placeholder the mapping holds was left as it is: a region rule
  * (unsafe-regions.ts), the host rule, or `bare-space`, a `Type N` form of a
- * namespace whose bare-space form is never restored (ADR-013). In a model's
+ * namespace whose bare-space form is never restored. In a model's
  * answer that is most likely a rewrite; in a user's own words it is
  * ordinary prose that happens to match.
  */
@@ -68,7 +68,7 @@ export const HELD_BACK_RULES: readonly HeldBackRule[] = [
   'bare-space',
 ];
 
-/** What a restorer did with the placeholders the mapping holds (ADR-033). */
+/** What a restorer did with the placeholders the mapping holds. */
 export type RestoreCounts = Record<HeldBackRule | 'restored', number>;
 
 export const emptyRestoreCounts = (): RestoreCounts => ({
@@ -131,7 +131,7 @@ export interface RestoreOptions {
   readonly restoreInUnsafeRegions?: boolean;
 }
 
-/** Restores an answer that arrives in pieces (ADR-018). */
+/** Restores an answer that arrives in pieces. */
 export class StreamRestorer {
   readonly #mapping: PlaceholderMapping;
   /** Undefined when restoration safety is switched off. */
@@ -149,7 +149,7 @@ export class StreamRestorer {
   readonly #inRegions: { start: number; end: number }[] = [];
 
   /** With `counts`, adds to them what it restores and what it leaves by a
-   * safety rule (ADR-033); `restore()` adds the `bare-space` count. */
+   * safety rule; `restore()` adds the `bare-space` count. */
   constructor(mapping: PlaceholderMapping, options: RestoreOptions = {}, counts?: RestoreCounts) {
     this.#mapping = mapping;
     this.#counts = counts;

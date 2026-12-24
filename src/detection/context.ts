@@ -16,7 +16,7 @@ import type { DetectionType } from './types.js';
 /** How far (UTF-16 code units, normalised text) to look on each side of a value. */
 export const CONTEXT_WINDOW = 40;
 
-// Email has no keywords: its pattern is evidence enough (ADR-010).
+// Email has no keywords: its pattern is evidence enough.
 const KEYWORDS: Readonly<Partial<Record<DetectionType, readonly string[]>>> = {
   AADHAAR: ['aadhaar', 'aadhar', 'adhaar', 'adhar', 'uid', 'uidai', 'आधार'],
   CARD: [

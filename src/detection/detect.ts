@@ -124,7 +124,7 @@ export function detect(
   // phone number), and one that no detection touches is kept from the
   // safety net. Anything reaching past the address stays redacted.
   //
-  // Allowed values (ADR-057) never drop a detection with their exact span:
+  // Allowed values never drop a detection with their exact span:
   // some IPv4 addresses are also valid mobile numbers, digit for digit, and
   // allowing IP addresses must not send phone numbers (bug-log 82). Only
   // those written in digits and separators alone (a
@@ -179,7 +179,7 @@ const spanKey = (span: Span): string => `${span.start}:${span.end}`;
 /**
  * Widens each of `winners` (sorted, not overlapping) to the digit runs it
  * touches, but only up to where the previous one ends and the next one
- * starts (ADR-028). Two values in one run (`<mobile> <mobile>`) stay two
+ * starts. Two values in one run (`<mobile> <mobile>`) stay two
  * detections with two placeholders, and neither can push the other out;
  * the digits between them go to the first, so none is left visible. Where
  * a cut falls between two values, the separators there stay text, so the
@@ -223,7 +223,7 @@ const TOKEN_CHAR = /[\p{L}\p{N}\p{M}_]/u;
  * nothing more is added. The finder already gives whole words; this keeps
  * any other span from leaving the rest of a word, a number or a glued
  * token visible, or cutting it out of a token the safety net would have
- * taken whole (ADR-011). It never grows into a `validated` value: an
+ * taken whole. It never grows into a `validated` value: an
  * unvalidated guess must not absorb a checksum-verified value, the same
  * rule the overlap resolver applies (ADR-003 rule 1). What the span itself
  * already covers of such a value is left to the resolver.
@@ -260,7 +260,7 @@ function widenName(
 
 // An address is widened like every value, except over a first digit group
 // glued to a letter: the "4" of "IPv4 203.0.113.5" is part of a word, not a
-// number written next to the address (ADR-026). The group is still the
+// number written next to the address. The group is still the
 // safety net's if it is long enough (ADR-011: glued tokens count).
 function widenAddress(text: string, address: Span, runs: readonly Span[]): Span {
   const wide = widenToRuns(address, runs);

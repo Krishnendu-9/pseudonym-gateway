@@ -99,7 +99,7 @@ export class NameDetectionUnavailable extends GatewayError {
  */
 export type DetectionFailure = 'queue_full' | 'timeout' | 'crashed' | 'unavailable' | 'aborted';
 
-/** The `Retry-After` sent with DetectionUnavailable: a short, fixed backoff (ADR-061). */
+/** The `Retry-After` sent with DetectionUnavailable: a short, fixed backoff. */
 export const DETECTION_RETRY_AFTER_SECONDS = 2;
 
 /**
@@ -141,7 +141,7 @@ export class RequestBlocked extends GatewayError {
 /**
  * With names on, the gateway does not start unless the name list matches
  * its pinned hash, every model file is present and matches its pinned hash,
- * and the model loads (ADR-036). `code` says which, and `file` which model
+ * and the model loads. `code` says which, and `file` which model
  * file (its path in the pinned list, never anything read from it); the
  * underlying error is not kept, since its message is not ours.
  */

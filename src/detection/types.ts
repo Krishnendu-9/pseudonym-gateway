@@ -42,7 +42,7 @@ export type DetectionType = (typeof DETECTION_TYPES)[number];
 
 /**
  * A match a detector found in the normalised text: the right shape for its
- * type. `validated` means it also passed the type's checks (ADR-003).
+ * type. `validated` means it also passed the type's checks.
  */
 export interface Candidate extends Span {
   readonly type: DetectionType;

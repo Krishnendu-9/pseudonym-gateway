@@ -7,7 +7,7 @@
 // Matched in any case, like PAN. Not glued to a letter, digit, mark,
 // underscore or "@", the same rule as PAN and IFSC.
 //
-// Known limit (ADR-031): the older state-issued formats (with slashes, or
+// Known limit: the older state-issued formats (with slashes, or
 // two letters) are not matched.
 
 import type { Candidate } from './types.js';

@@ -15,7 +15,7 @@
 //
 // The zero must be a zero. A letter O in its place, a common typing slip,
 // is not matched; nor is a code written with a space or hyphen after the
-// bank code. Both are known limits (ADR-025).
+// bank code. Both are known limits.
 //
 // Not glued to a letter, digit, mark or underscore: an IFSC-shaped stretch
 // inside a longer token is not an IFSC. Nor to "@": there it is part of an

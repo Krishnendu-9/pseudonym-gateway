@@ -8,7 +8,7 @@
 // injection in general - only this one exfiltration path - and the
 // README/threat model must say so.
 //
-// A left-to-right scanner, not regular expressions (ADR-018). Streaming
+// A left-to-right scanner, not regular expressions. Streaming
 // restoration has to decide about a placeholder before the rest of the
 // answer exists, so every rule here is decided by the text on the left: a
 // character is inside a region, or not, the moment it arrives. (The only
@@ -162,7 +162,7 @@ export class UnsafeRegionScanner {
   #position = 0;
   #previous = -1;
 
-  // Only when classifying (ADR-033): one span per construct, with its rule,
+  // Only when classifying: one span per construct, with its rule,
   // never merged. The open ones grow as their characters arrive.
   readonly #spans: RuleSpan[] | undefined;
   #destinationVia: UnsafeRule = 'markdown-destination';
@@ -469,7 +469,7 @@ export function isInUnsafeRegion(regions: readonly Span[], start: number, end: n
 }
 
 /**
- * The host rule (ADR-018): a placeholder followed by text that would make
+ * The host rule: a placeholder followed by text that would make
  * its restored value the first label of a hostname
  * (`CARD_1.attacker.example/`) stays unrestored. `after` is the text right
  * after the placeholder; only its first two characters matter. A bare form

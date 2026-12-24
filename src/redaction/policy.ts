@@ -19,7 +19,7 @@ export interface RedactionPolicy {
   readonly block: ReadonlySet<DetectionType>;
   /** These types are sent as written, unless another type's detection covers them. */
   readonly allow: ReadonlySet<DetectionType>;
-  /** Single values sent as written, by type, as value keys (ADR-013). */
+  /** Single values sent as written, by type, as value keys. */
   readonly allowValues: ReadonlyMap<DetectionType, ReadonlySet<string>>;
 }
 
@@ -120,7 +120,7 @@ export function unmatchedAllowValues(
 }
 
 /**
- * A message held a detection of a blocked type (ADR-057). Carries the types
+ * A message held a detection of a blocked type. Carries the types
  * found, from DETECTION_TYPES, never a value or where it was.
  */
 export class PolicyBlockedError extends Error {

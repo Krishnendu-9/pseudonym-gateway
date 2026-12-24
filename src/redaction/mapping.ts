@@ -5,13 +5,13 @@
 //
 // Indices are assigned by order of first appearance, one counter per
 // namespace (ADR-002). A value is looked up by its *value key*: a
-// type-specific normalised form (ADR-013) so the same person, card or email
+// type-specific normalised form so the same person, card or email
 // written two different ways still gets one placeholder. The placeholder
 // restores to the first surface form seen (`value`), not the key.
 //
 // Loose variants of a placeholder already present in the user's own text
 // (`Person 1`, `PAN_1`) must never be confused with a real detection at the
-// same index (ADR-002). `reserve` records that an index is also a loose
+// same index. `reserve` records that an index is also a loose
 // variant: if no real value holds that index yet, it is skipped when one is
 // assigned later; if one already does, that entry becomes exact-only
 // (ADR-013), so restoration will only ever rewrite the bracketed form back,

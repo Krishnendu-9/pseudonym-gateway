@@ -8,7 +8,7 @@
 // underscore or "@", the same rule as PAN and IFSC: a passport-shaped
 // stretch inside a longer token is not a passport number.
 //
-// Known limits (ADR-031): a number written with a space or hyphen after its
+// Known limits: a number written with a space or hyphen after its
 // letter (`A 1234567`), and the older formats of other countries.
 
 import type { Candidate } from './types.js';

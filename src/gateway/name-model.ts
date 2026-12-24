@@ -6,7 +6,7 @@
 // The SHA-256 values are the guarantee: a file is the measured model only if
 // its bytes hash to the pinned value. They were recorded by the 6a download
 // and measured again on a fresh download from the pinned commit on
-// 2026-10-07 (ADR-036). The size is checked first only because it is cheap.
+// 2026-10-07. The size is checked first only because it is cheap.
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
@@ -84,7 +84,7 @@ export async function verifyFile(
 }
 
 /**
- * The load-time check (ADR-036): every file of `files` is in `dir` and
+ * The load-time check: every file of `files` is in `dir` and
  * matches its pinned hash, or start-up is refused with the first file that
  * is not. Files are checked in list order.
  */

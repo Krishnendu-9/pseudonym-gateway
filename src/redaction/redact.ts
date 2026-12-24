@@ -26,7 +26,7 @@
 //
 // A third pass, over the same text, never replaces anything: it scans for
 // loose variants typed as ordinary prose (`Person_1`, but not `Person 1` for
-// most types - see variants.ts) and reserves their index (ADR-002), so a
+// most types - see variants.ts) and reserves their index, so a
 // real value of that type never lands on an index the model could later
 // confuse with this message's own wording.
 //
@@ -60,7 +60,7 @@ const BARE_SPACE_PATTERN = barePattern([...BARE_SPACE_NAMESPACES], ' ');
  * tag only: at run time it is a plain string. Provider adapters accept
  * nothing else, so text that skipped redaction cannot be sent to a
  * provider without a type error. A detection thread never makes one: it
- * returns spans (ADR-061).
+ * returns spans.
  */
 export type RedactedText = string & { readonly __brand: 'RedactedText' };
 
@@ -72,16 +72,16 @@ interface Span {
 /** A span analyseMessage() found to replace. */
 export interface AnalysedSpan extends Span {
   readonly namespace: PlaceholderNamespace;
-  /** For a LITERAL, its own text; for a detection, its valueKey() (ADR-013). */
+  /** For a LITERAL, its own text; for a detection, its valueKey(). */
   readonly key: string;
 }
 
 /**
- * What analyseMessage() finds in one text (ADR-061): nothing in it depends
+ * What analyseMessage() finds in one text: nothing in it depends
  * on the request's mapping or policy beyond the allowed types.
  */
 export interface MessageAnalysis {
-  /** Loose variants typed as prose: each [namespace, index] is reserved (ADR-002). */
+  /** Loose variants typed as prose: each [namespace, index] is reserved. */
   readonly reserved: readonly (readonly [PlaceholderNamespace, number])[];
   /** Typed placeholders (LITERAL) and detections, in text order, never overlapping. */
   readonly spans: readonly AnalysedSpan[];
@@ -90,7 +90,7 @@ export interface MessageAnalysis {
 const overlapsAny = (spans: readonly Span[], start: number, end: number): boolean =>
   spans.some((span) => span.start < end && start < span.end);
 
-// The identity a value is deduplicated by (ADR-013): the same person, card,
+// The identity a value is deduplicated by: the same person, card,
 // PAN, IFSC, email, UPI ID or phone written two different ways in one
 // request still gets one placeholder. UPI IDs, like emails, ignore case:
 // payment apps treat <NAME>@OKAXIS and <name>@okaxis as one ID; so do PANs,
@@ -199,7 +199,7 @@ function looseVariants(
 }
 
 /**
- * Person names the name finder found in one text (ADR-037), with the text
+ * Person names the name finder found in one text, with the text
  * they were found in.
  */
 export interface NameSpans {
@@ -269,7 +269,7 @@ function outsideLiterals(text: string, names: readonly Span[], literals: readonl
  * Redacts one message's text, assigning placeholders from (and into)
  * `mapping`. `names`, when given, must have been found in this exact text.
  *
- * `policy` (ADR-057): allowed types are left to detect(); an allowed value
+ * `policy`: allowed types are left to detect(); an allowed value
  * is a final detection whose type and value key match one, left as written.
  * Then, if any detection left is of a blocked type, PolicyBlockedError is
  * thrown before anything is assigned. Allowed values are checked first, so
@@ -288,7 +288,7 @@ export function redactMessage(
 const NOTHING_ALLOWED: ReadonlySet<DetectionType> = new Set();
 
 /**
- * The part of redactMessage() that depends only on `text` (ADR-061): its
+ * The part of redactMessage() that depends only on `text`: its
  * typed placeholders, the loose variants to reserve, and its detections cut
  * around the literals, each with its value key. `names` are the name
  * finder's spans in this text; `allow`, the policy's allowed types.
@@ -327,7 +327,7 @@ export function analyseMessage(
 }
 
 /**
- * The part of redactMessage() that depends on the request (ADR-061), on
+ * The part of redactMessage() that depends on the request, on
  * the main thread: reserves the analysis's loose variants in `mapping`,
  * leaves allowed values as written, throws PolicyBlockedError if a blocked
  * type is left (before anything is assigned), then replaces every span.

@@ -149,7 +149,7 @@ function fitsText(value: unknown, length: number): boolean {
   return reservedOk;
 }
 
-/** Whether `value` is an analysis of each of `texts`, in order (ADR-061). */
+/** Whether `value` is an analysis of each of `texts`, in order. */
 export function fitsTexts(value: unknown, texts: readonly string[]): value is MessageAnalysis[] {
   return (
     Array.isArray(value) &&

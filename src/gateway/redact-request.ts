@@ -75,7 +75,7 @@ export interface RedactRequestOptions {
   readonly placeholderInstruction: boolean;
   /**
    * With names on: the names found in requestTexts(request), one entry per
-   * text, in the same order (ADR-037). Each must carry its own text.
+   * text, in the same order. Each must carry its own text.
    */
   readonly names?: readonly NameSpans[];
   /** What each type gets (ADR-057). Absent: everything is redacted. */

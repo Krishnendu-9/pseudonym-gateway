@@ -25,7 +25,7 @@
 //    number at a sentence's start ("Card 1 is declined", "Pan 1: heat the
 //    oil", "our Number 1 priority", "CARD 1" in a receipt) - restoring it
 //    would rewrite a sentence that was never a placeholder. Decided
-//    2026-09-29 (ADR-013): only AADHAAR (not an English word) and LITERAL
+//    2026-09-29: only AADHAAR (not an English word) and LITERAL
 //    (never occurs in ordinary prose) keep this form. PASSPORT, VOTER and
 //    DOB (ADR-031) do not: "Passport 1 of 2", "Voter 1" and a form's
 //    "DOB 1" (the first applicant's) are ordinary text.

@@ -128,13 +128,13 @@ export function* digitWindows(
   }
 }
 
-// A number wrapped onto the next line (ADR-030): one line break, LF or CRLF,
+// A number wrapped onto the next line: one line break, LF or CRLF,
 // with at most two separators before it ("4111-1111-", newline) and two
 // spaces after it. Nothing else may sit between the two runs.
 const LINE_BREAK_GAP = new RegExp(`^${SEPARATOR}{0,2}\\r?\\n {0,2}$`);
 
 /**
- * Pairs of whole digit runs with one line break between them (ADR-030):
+ * Pairs of whole digit runs with one line break between them:
  * `[first, second]`, each a run as `digitRuns` finds it, in text order. A
  * run can be in two pairs (as the second of one and the first of the next).
  */

@@ -4,7 +4,7 @@
 // type, an underscore, and a 1-based index counting first appearances within
 // one request. `LITERAL` is not a detection type (see detection/types.ts);
 // it is the separate namespace for exact placeholder-shaped text found in
-// the user's own input (ADR-002), so it can never collide with a real
+// the user's own input, so it can never collide with a real
 // detection.
 
 import type { DetectionType } from '../detection/types.js';
@@ -15,7 +15,7 @@ export type PlaceholderNamespace = DetectionType | 'LITERAL';
 
 /**
  * The highest placeholder index Pseudonym will assign, per namespace, per
- * request (ADR-002). Bounds how many distinct values of one type a single
+ * request. Bounds how many distinct values of one type a single
  * request may carry, the loose-variant reservation scan, and the Phase 4
  * streaming lookahead.
  */

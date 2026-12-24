@@ -23,7 +23,7 @@
 //
 // This runs on normalised text: digits in any script arrive here as ASCII.
 //
-// Known limits (ADR-031): a date without its year, a date with a time glued
+// Known limits: a date without its year, a date with a time glued
 // to it (`1991-03-07T10:00`), month names in other languages, and spaces
 // around the separators of a numeric date.
 
