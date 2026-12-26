@@ -44,6 +44,7 @@ async function expectNoLeaks(
   gateway: TestGateway,
   histories: readonly History[],
   bodyOf: (history: History) => Record<string, unknown>,
+  decode: (captured: string) => string = (captured) => captured,
 ): Promise<void> {
   const leaks: Record<string, number> = {};
   const firstLeaks: string[] = [];
@@ -54,7 +55,7 @@ async function expectNoLeaks(
     const response = await post(gateway, bodyOf(history));
     statuses.push(response.statusCode);
     const sent = gateway.provider.requests.slice(before);
-    const captured = expandCaptured(sent.map((r) => r.body).join('\n'));
+    const captured = decode(expandCaptured(sent.map((r) => r.body).join('\n')));
     for (const planted of history.planted) {
       const form = leakedForm(captured, planted.value);
       if (!form) continue;
@@ -129,6 +130,76 @@ describe('no-leak: nothing planted reaches the provider', () => {
       messages: { content: string }[];
     };
     expect(sent.messages.map((m) => m.content)).toEqual(['What is the capital of France?']);
+  });
+});
+
+// Pasted JSON (ADR-068, bug-log 89): the same kind of histories, with every
+// message written the way Python's json.dumps writes a string, so line breaks
+// are "\n" and every character outside ASCII is an escape.
+
+const jsonDumps = (text: string): string =>
+  JSON.stringify(text).replace(
+    /[^\x20-\x7e]/g,
+    (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+
+function pastedAsJson(history: History): Record<string, unknown> {
+  const messages = history.body.messages as {
+    role: string;
+    content: string | { type: string; text: string }[];
+  }[];
+  return {
+    ...history.body,
+    messages: messages.map((message) => ({
+      ...message,
+      content:
+        typeof message.content === 'string'
+          ? jsonDumps(message.content)
+          : message.content.map((part) => ({ ...part, text: jsonDumps(part.text) })),
+    })),
+  };
+}
+
+// Parts are joined with a space, each its own JSON string.
+function lastUserText(body: Record<string, unknown>): string {
+  const messages = body.messages as { role: string; content: string | { text: string }[] }[];
+  const content = messages.filter((m) => m.role === 'user').at(-1)!.content;
+  return typeof content === 'string' ? content : content.map((part) => part.text).join(' ');
+}
+
+/** The captured text, and again with the pasted JSON's own escapes decoded. */
+const withEscapesDecoded = (captured: string): string =>
+  captured +
+  '\n' +
+  captured
+    .replace(/\\u([0-9a-f]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replaceAll('\\n', '\n');
+
+describe('no-leak: messages that are pasted JSON', () => {
+  let gateway: TestGateway;
+  const histories = makeHistories(20_261_226);
+
+  beforeAll(async () => {
+    gateway = await startTestGateway();
+    gateway.provider.respondWith(echoLastUserMessage);
+  });
+
+  afterAll(async () => {
+    await gateway.close();
+  });
+
+  it('sends every history, and no planted value in any form', async () => {
+    await expectNoLeaks(gateway, histories, pastedAsJson, withEscapesDecoded);
+  });
+
+  it('restores every value in the answer', async () => {
+    for (const history of histories.slice(0, 40)) {
+      const body = pastedAsJson(history);
+      const response = await post(gateway, body);
+      const answer = (response.json() as { choices: { message: { content: string } }[] })
+        .choices[0]!.message.content;
+      assertTextEqualQuietly(answer, lastUserText(body));
+    }
   });
 });
 

@@ -38,6 +38,7 @@
 // brand. It always runs on the main thread, where the mapping lives.
 
 import { detect } from '../detection/detect.js';
+import { decodeEscapes } from '../detection/escapes.js';
 import { charAt, charBefore } from '../detection/digit-runs.js';
 import { normalise } from '../detection/normalise.js';
 import { ipValueKey } from '../detection/ip.js';
@@ -96,14 +97,21 @@ const overlapsAny = (spans: readonly Span[], start: number, end: number): boolea
 // payment apps treat <NAME>@OKAXIS and <name>@okaxis as one ID; so do PANs,
 // IFSCs, passport and voter ID numbers, which are defined in capitals.
 // `surface` is a detection's original-text slice. Allowed values (ADR-057)
-// are keyed by this too, so they match however they are written.
+// are keyed by this too, so they match however they are written, JSON
+// escapes included (ADR-068), except in a secret: a backslash may be part
+// of a password.
 export function valueKey(type: DetectionType, surface: string): string {
-  const normalised = normalise(surface).text;
+  const decoded = type === 'SECRET' ? surface : (decodeEscapes(surface)?.text ?? surface);
+  const normalised = normalise(decoded).text;
   switch (type) {
     case 'AADHAAR':
     case 'CARD':
-    case 'NUMBER':
       return normalised.replace(/[^0-9]/g, '');
+    case 'NUMBER':
+      // As written, ignoring only hyphens and dashes. What the number is does
+      // not say what its letters, dots or brackets mean: AB123456789 and
+      // CD123456789 are two references (bug-log 90).
+      return normalised.replace(/[-\u2010-\u2015\u2212]/g, '');
     case 'PAN':
     case 'IFSC':
     case 'PASSPORT':

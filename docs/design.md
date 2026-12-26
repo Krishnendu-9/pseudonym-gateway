@@ -59,6 +59,7 @@ storing anything between requests.
 | How do large requests not stall the gateway? | Detection runs in a pool of worker threads behind a bounded queue; a full queue is a 503                  | [ADR-061](decisions.md#adr-061)                                  |
 | Who may call it?                             | An optional client token; with none, it refuses to start off loopback                                     | [ADR-052](decisions.md#adr-052)                                  |
 | How is one client kept from crowding out?    | An optional rate limit per client address, off by default                                                 | [ADR-066](decisions.md#adr-066)                                  |
+| What about values in pasted JSON?            | A text with JSON escapes is read twice, as written and decoded                                            | [ADR-068](decisions.md#adr-068)                                  |
 | Can a type be sent, or refused, on purpose?  | A policy per type: redact, block or allow                                                                 | [ADR-057](decisions.md#adr-057)                                  |
 | How is the process itself hardened?          | No core dumps, no inspector, a start-up guard; a read-only, non-root container                            | [ADR-016](decisions.md#adr-016), [ADR-046](decisions.md#adr-046) |
 

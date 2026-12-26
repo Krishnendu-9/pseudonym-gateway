@@ -17,6 +17,7 @@ import {
   type PolicyAction,
 } from '../../../src/redaction/policy.js';
 import { readsAs, redactMessage, valueKey } from '../../../src/redaction/redact.js';
+import { restore } from '../../../src/redaction/restore.js';
 import { passportNumber, voterId } from '../../../src/synthetic/identifiers.js';
 import { createRng } from '../../../src/synthetic/rng.js';
 
@@ -48,6 +49,31 @@ const blockedTypes = (text: string, policy: ReturnType<typeof policyOf>) => {
     return { types: error.types, size: mapping.size };
   }
 };
+
+// bug-log 90: the key was the digits alone.
+describe('two long numbers with the same digits', () => {
+  it.each([
+    ['letters', 'AB123456789', 'CD123456789'],
+    ['case', 'ab123456789', 'AB123456789'],
+    ['letters after', '123456789A', '123456789B'],
+    ['the place of a dot', 'X1234567.891', 'X123456.7891'],
+    ['brackets', 'X1234(567)891', 'X1234567891'],
+  ])('that differ in %s are two values', (_name, first, second) => {
+    const text = `refs ${first} and ${second}`;
+    const mapping = new PlaceholderMapping();
+    const sent = redactMessage(text, mapping);
+    expect(sent).toBe('refs [NUMBER_1] and [NUMBER_2]');
+    expect(restore(sent, mapping)).toBe(text);
+    const policy = policyOf({}, [['NUMBER', first]]);
+    expect(redact(text, policy).out).toBe(`refs ${first} and [NUMBER_1]`);
+  });
+
+  it('that differ only in hyphens or dashes are one', () => {
+    expect(redact('ref AB1234567891, AB1234-567-891, AB1234\u2013567891').out).toBe(
+      'ref [NUMBER_1], [NUMBER_1], [NUMBER_1]',
+    );
+  });
+});
 
 describe('redactMessage() with the default policy', () => {
   it('gives exactly what it gave with no policy', () => {

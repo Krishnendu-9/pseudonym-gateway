@@ -28,7 +28,10 @@
 // the pieces a text was built from, never text (ADR-009; bug-log 29).
 //
 // Usage: npx tsx scripts/fuzz-detection-change.ts [--seed N] [--texts N]
-//        [--names on|off] [--before <dir>] [--after <dir>] [--show i,j]
+//        [--names on|off] [--escapes on|off] [--before <dir>] [--after <dir>]
+//        [--show i,j]
+// --escapes on (ADR-068) writes some separators and values as JSON escapes;
+// off by default, so that the runs recorded before it keep their texts.
 // --after defaults to this working tree; the negative control passes a copy
 // of the code before the change under test.
 
@@ -73,6 +76,7 @@ function option(name: string, fallback: string): string {
 const SEED = Number(option('seed', '39'));
 const TEXTS = Number(option('texts', '100000'));
 const NAMES_ON = option('names', 'off') === 'on';
+const ESCAPES_ON = option('escapes', 'off') === 'on';
 const BEFORE_DIR = resolve(option('before', '.head-worktree'));
 const AFTER_DIR = resolve(option('after', '.'));
 // Texts whose build and spans to print: piece kinds and the fixed pieces
@@ -305,6 +309,31 @@ const SEPARATORS = [
   '\r\n',
   '  ',
 ];
+// JSON escapes as text, and backslashes that are not escapes.
+const ESCAPED_SEPARATORS = [
+  '\\n',
+  '\\t',
+  '\\r\\n',
+  '\\\\n',
+  '\\"',
+  '\\/',
+  '\\u0020',
+  '\\u002d',
+  '\\u0041',
+  '\\u0967',
+  '\\u200b',
+  '\\u00',
+  '\\',
+  '\\\\',
+];
+const escapeSome = (value: string, rng: Rng): string => {
+  const share = rng.pick([0.1, 0.5, 1]);
+  return [...value.split('')]
+    .map((unit) =>
+      rng.chance(share) ? `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}` : unit,
+    )
+    .join('');
+};
 const WORDS = [
   'please',
   'update',
@@ -388,7 +417,7 @@ function fuzzed(rng: Rng): Fuzzed {
   const pieces = rng.int(2, 10);
   for (let i = 0; i < pieces; i++) {
     if (i > 0) {
-      const separator = rng.pick(SEPARATORS);
+      const separator = rng.pick(ESCAPES_ON && rng.chance(0.4) ? ESCAPED_SEPARATORS : SEPARATORS);
       text += separator;
       trace.push(JSON.stringify(separator));
       if (rng.chance(0.1)) {
@@ -407,6 +436,7 @@ function fuzzed(rng: Rng): Fuzzed {
       const [type, make] = rng.pick(VALUES);
       piece = make(rng);
       if (rng.chance(0.08)) piece = obfuscate(piece, rng, 0.15);
+      if (ESCAPES_ON && rng.chance(0.25)) piece = escapeSome(piece, rng);
       values.push({ type, start: text.length, end: text.length + piece.length });
       kind = `V:${type}`;
     } else if (roll < 50) [kind, piece] = ['KW', rng.pick(KEYWORDS)];

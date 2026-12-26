@@ -215,7 +215,19 @@ followed by something that gets redacted by mistake (on 2026-10-02 the unit test
 ordinary sentences with such a word in which nothing is, and one form in
 which a word is: `Token: expired` alone on a line).
 
+## JSON escapes
+
+A message with JSON escapes in it (`\n`, `\t`, `\u0040`), as in a pasted log
+or API answer, is read twice: as written, and with the escapes decoded.
+What either reading finds is replaced ([ADR-068](decisions.md#adr-068)).
+
 ## Known gaps
+
+**Other encodings are not decoded**: an email with its `@` written `%40`,
+`&#64;` or `\x40`, or a value inside base64, is not recognised, and nor is
+a person's name written with JSON escapes. An email right after
+`\n` is replaced together with the "n", so the value held for it has an
+extra letter ([ADR-068](decisions.md#adr-068)).
 
 Known gaps in the built detectors: values glued to letters (`UID234…`) are
 not recognised as their type, so that hashes and API keys are not read as

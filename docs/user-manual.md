@@ -59,6 +59,16 @@ normalised text back to the original. It includes any invisible characters
 inside the value, so a value hidden with zero-width characters is replaced
 completely, with nothing left for the provider to reassemble.
 
+**JSON escapes (2026-12-26, [ADR-068](decisions.md#adr-068)).** In pasted
+JSON a line break is `\n` and an `@` may be `\u0040`. Normalisation does not
+change these; `src/detection/escapes.ts` decodes them, and the detectors
+read the text a second time in that form:
+
+| You send                | The provider receives |
+| ----------------------- | --------------------- |
+| `Call\n9876543210`      | `Call\n[PHONE_1]`     |
+| `user\u0040example.com` | `[EMAIL_1]`           |
+
 ### Check digits (`src/detection/verhoeff.ts`, `src/detection/luhn.ts`)
 
 - **Verhoeff** is the check digit on Aadhaar numbers. It catches every
@@ -1837,7 +1847,8 @@ PSEUDONYM_ALLOW_VALUES=EMAIL:support@example.com,PHONE:+918012345678
 A detection whose type and value match an entry is sent as written; the
 rest of that type is still redacted. Values are compared the way
 redaction compares them (ADR-013): `+91 80 1234 5678` and `080-1234 5678`
-match `PHONE:+918012345678`; an email address matches in any case. A
+match `PHONE:+918012345678`; an email address matches in any case; a
+`NUMBER` must be written the same, except for hyphens and dashes. A
 longer value that contains it does not match (`xsupport@example.com`),
 nor the same digits detected as another type (a phone number inside a
 UPI ID). An allowed value is checked before a block, so

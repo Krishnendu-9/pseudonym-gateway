@@ -5146,6 +5146,29 @@ per client address.
   number when set, anything else refuses to start naming the variable;
   it reaches the server only when set.
 
+## JSON escapes (2026-12-26, ADR-068, bug-log 89)
+
+- `test/unit/detection/escapes.test.ts`: 11 types in 6 forms (after `\n`
+  and `\t`, with some or all characters escaped, and in JSON inside JSON);
+  text that only looks escaped; offsets, checked against `JSON.parse`; and
+  the round trip.
+- `test/unit/detection/escapes.timing.test.ts`: linear time on long runs of
+  backslashes and of escapes.
+- `test/integration/no-leak.test.ts`: the usual histories, each message
+  written as `json.dumps` would. Both the text sent and its decoded form are
+  searched.
+- The before and after fuzz takes `--escapes on`; use it as well as the two
+  runs above for any change to detection.
+- `npx tsx scripts/mutate.ts --out <dir> scripts/mutations/escapes.ts`: 10 of
+  10 caught. ES1 is the build before the fix.
+
+## Two long numbers with the same digits (2026-12-26, bug-log 90)
+
+`test/unit/redaction/redact-policy.test.ts` checks that numbers differing in
+letters, case, dots or brackets get their own placeholders, restore exactly,
+and do not match each other as allowed values.
+`scripts/mutations/number-key.ts`: 4 of 4 caught.
+
 ## Code scanning with CodeQL (2026-12-24, ADR-065, bug-log 88)
 
 **What it is.** CodeQL is GitHub's static analysis: it reads the code,

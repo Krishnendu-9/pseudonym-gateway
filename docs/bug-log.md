@@ -3606,3 +3606,55 @@ comment naming this entry.
 
 **Guarded by:** the same test, now case-insensitive; `demo-build.test.ts`
 passes with the page as built.
+
+## 89. JSON escapes hid values from every detector (2026-12-26, found while designing tool calls)
+
+**Symptom:** a probe passed pasted JSON through `redactMessage()`. With
+`\n` or `\t` right before it, a PAN, Aadhaar, card, IFSC, voter ID, date
+of birth or IP address was sent as written, and part of a `+91` phone
+number was. An email with its `@` written `\u0040` was sent, and so was
+a phone number in Devanagari digits as Python's `json.dumps` writes them.
+The same happened through the gateway's own request path. In the
+no-leak test's histories written as JSON, 237 of 899 planted values were
+sent; after the fix, none.
+
+**Root cause:** the detectors read an escape as the characters it is
+written with. The "n" of `\n` is a letter, and values glued to a letter are
+skipped on purpose (hashes and API keys); the four hex digits of `\u0040`
+hide the character completely. The no-leak test wrote its values with real
+line breaks and real characters only, so it never tried this.
+
+**Fix:** a text with escapes is read a second time, decoded, and what that
+finds is added ([ADR-068](decisions.md#adr-068)). Two versions of the rule
+for the leftover "n" were wrong and were caught by the before and after
+fuzz (ADR-039) before anything was committed.
+
+**Guarded by:** `test/unit/detection/escapes.test.ts` (11 types in 6 forms,
+offsets, look-alikes such as Windows paths, the round trip); the
+pasted-JSON run in `test/integration/no-leak.test.ts`, which fails on the
+old build; `--escapes on` in the fuzz; and
+`scripts/mutations/escapes.ts`, 10 of 10 caught.
+
+## 90. Two long numbers with the same digits were treated as one (2026-12-26, found by a round-trip probe)
+
+**Symptom:** in `refs AB123456789 and CD123456789` both became
+`[NUMBER_1]`, and both came back in the answer as `AB123456789`. The same
+key decides which values are allowed (ADR-057), so with
+`PSEUDONYM_ALLOW_VALUES=NUMBER:AB123456789`, `CD123456789` was sent as
+written: a leak, though only with such an entry.
+
+**Root cause:** the value key of a `NUMBER` was its digits alone (ADR-013),
+chosen when the safety net took only digits and joiners. Since Phase 5b it
+takes the whole token, letters included, and the key was not changed with
+it. Dots and brackets were dropped too, so `X1234567.891` and
+`X123456.7891` were one value.
+
+**Fix:** the key is the number as written, ignoring only hyphens and dashes.
+Letters, their case, dots and brackets now count. The cost: a number
+written once with dots and once without gets two placeholders, so the
+model is not told they are the same. Aadhaar and card numbers keep the
+digits-only key; no span of either had a letter in it in a probe of 7,801.
+
+**Guarded by:** `test/unit/redaction/redact-policy.test.ts` ("two long
+numbers with the same digits": placeholders, restoring, and an allowed
+value) and `scripts/mutations/number-key.ts`, 4 of 4 caught.

@@ -11,6 +11,7 @@ import { charAt, charBefore, digitRuns, isRunSeparator, widenToRuns } from './di
 import { hasContext } from './context.js';
 import { dobCandidates } from './dob.js';
 import { emailCandidates } from './email.js';
+import { decodeEscapes } from './escapes.js';
 import { ifscCandidates } from './ifsc.js';
 import { ipCandidates } from './ip.js';
 import { normalise, type Span } from './normalise.js';
@@ -60,11 +61,36 @@ const LETTER = /\p{L}/u;
  * safety net leaves its text alone, but it takes no part in overlap
  * resolution: any other type's detection over it still wins. `NUMBER`
  * there turns the safety net off. Never `PERSON`: names off does that.
+ *
+ * A text with JSON escapes in it is read twice, as written and decoded
+ * (ADR-068). The two are added together, so decoding never costs a
+ * detection. Names are only in the first: they were found in the text as
+ * written.
  */
 export function detect(
   original: string,
   names?: readonly Span[],
   allow: ReadonlySet<DetectionType> = NOTHING_ALLOWED,
+): Detection[] {
+  const written = detectAsWritten(original, names, allow);
+  const decoded = decodeEscapes(original);
+  if (decoded === undefined) return written;
+  const hidden = detectAsWritten(decoded.text, undefined, allow).map((d) => ({
+    ...d,
+    ...decoded.toOriginal(d),
+  }));
+  // The safety net takes whole tokens, so read as written it takes the "n" of
+  // a line break with the number after it. When the decoded number wins, that
+  // letter is left over, and is not part of any value.
+  return resolveRounded([...written, ...hidden]).filter(
+    (d) => d.type !== 'NUMBER' || !decoded.isEscapeLetter(d),
+  );
+}
+
+function detectAsWritten(
+  original: string,
+  names: readonly Span[] | undefined,
+  allow: ReadonlySet<DetectionType>,
 ): Detection[] {
   const normalised = normalise(original);
   const text = normalised.text;
