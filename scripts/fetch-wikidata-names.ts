@@ -19,7 +19,7 @@
 import { writeFileSync } from 'node:fs';
 
 const ENDPOINT = 'https://query.wikidata.org/sparql';
-const USER_AGENT = 'pseudonym-gateway-eval/0.1 (synthetic test data; github.com/krishnendu-9)';
+const USER_AGENT = 'pseudonym-gateway-eval/0.1 (synthetic test data; github.com/bykrishnendu)';
 const OUT_FILE = new URL('../src/synthetic/wikidata-names.ts', import.meta.url);
 /** Names kept per region and kind, the most frequent first. */
 const PER_REGION = 160;

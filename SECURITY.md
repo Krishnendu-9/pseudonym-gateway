@@ -62,7 +62,7 @@ and what the first CodeQL scan found:
 
 ## Reporting
 
-- **In public:** open a [GitHub issue](https://github.com/Krishnendu-9/pseudonym-gateway/issues).
+- **In public:** open a [GitHub issue](https://github.com/bykrishnendu/pseudonym-gateway/issues).
 - **In private:** use **Report a vulnerability** on the repository's
   Security tab (GitHub's private vulnerability reporting). If that button
   is not there, open an issue asking for a private contact, without the

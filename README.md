@@ -1,12 +1,12 @@
 # Pseudonym
 
-[![CI](https://github.com/Krishnendu-9/pseudonym-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/Krishnendu-9/pseudonym-gateway/actions/workflows/ci.yml)
-[![Demo](https://img.shields.io/badge/demo-try%20it%20in%20your%20browser-0369a1)](https://krishnendu-9.github.io/pseudonym-gateway/)
+[![CI](https://github.com/bykrishnendu/pseudonym-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/bykrishnendu/pseudonym-gateway/actions/workflows/ci.yml)
+[![Demo](https://img.shields.io/badge/demo-try%20it%20in%20your%20browser-0369a1)](https://bykrishnendu.github.io/pseudonym-gateway/)
 
 **An OpenAI-compatible privacy gateway that pseudonymises the personal data it
 detects before it reaches an LLM, and restores it in the reply.**
 
-**Try it in your browser:** [krishnendu-9.github.io/pseudonym-gateway](https://krishnendu-9.github.io/pseudonym-gateway/) (runs on your machine, nothing is uploaded).
+**Try it in your browser:** [bykrishnendu.github.io/pseudonym-gateway](https://bykrishnendu.github.io/pseudonym-gateway/) (runs on your machine, nothing is uploaded).
 
 > **Status: complete (all eight phases). Not ready for production use:
 > every figure here is measured on synthetic data.** Built and checked in
@@ -243,7 +243,7 @@ with the alternatives rejected: [Design](docs/design.md).
 ## Quick start
 
 **To try it without installing anything:** [the demo
-page](https://krishnendu-9.github.io/pseudonym-gateway/) runs the real
+page](https://bykrishnendu.github.io/pseudonym-gateway/) runs the real
 detection, redaction and restoration code in your browser, with a stub in
 place of a model; nothing you type leaves the page
 ([ADR-063](docs/decisions.md#adr-063)). It shows the redaction code, not
